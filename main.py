@@ -107,6 +107,29 @@ def main():
                 assert content.get('exam','B2-1')['listening'] not in blocks
                 assert 'kanıt sınırı' in blocks and 'Anlam/ileti' in blocks
                 print('Exam production source and rubric UI smoke passed.')
+                # Dictation: authentic record and existing audio gate, no
+                # transcript or answer before the student's submission.
+                import json
+                row=content.db.execute("SELECT id,payload FROM records WHERE category='context' AND json_extract(payload,'$.kind')='dictation' ORDER BY level,seq LIMIT 1").fetchone()
+                assert row is not None
+                rid,raw=row;record=json.loads(raw)
+                controller.browse('context');controller.setLevel(record['level']);controller.open(rid);app.processEvents()
+                from linguatr.engine import normalize
+                expected=record['correct']
+                assert controller.ui['title']=='Dikte · Dinle ve yaz'
+                assert normalize(expected) not in normalize('\n'.join(controller.ui['blocks']))
+                assert not controller.ui['ready']
+                controller.startQuiz();assert controller.view=='detail'
+                # Simulated completion for smoke only; real decoding was
+                # verified independently, not claimed by this test.
+                controller.heard=True;controller.startQuiz();app.processEvents()
+                assert controller.view=='quiz' and window.property('quizPromptVisible')
+                assert normalize(expected) not in normalize(window.property('quizPromptText'))
+                assert not controller.ui['blocks']
+                controller.answer(expected);app.processEvents()
+                assert window.property('quizFeedbackVisible')
+                assert 'Örnek metin: '+expected in window.property('quizFeedbackText')
+                print('Dictation transcript hidden until answer; audio gate and feedback passed.')
                 invalid=[w for w in warnings if ('Main.qml:' in w or 'qrc:/' in w) and any(t in w for t in ('ReferenceError','TypeError','Binding loop','Unable to assign','Cannot assign','is not a function'))]
                 if invalid:
                     print('QML runtime binding failures: '+repr(invalid),file=sys.stderr);return 3

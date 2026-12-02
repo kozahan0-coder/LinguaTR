@@ -1,6 +1,6 @@
 """Compile objective practice tasks without Qt or access to student data."""
 import random
-from .engine import lesson_questions, options_question
+from .engine import lesson_questions, options_question, normalize
 
 
 def requires_audio(category, record, phase=''):
@@ -8,6 +8,18 @@ def requires_audio(category, record, phase=''):
             category == 'immersion' and record.get('kind') != 'reading' or
             category == 'context' and record.get('kind') in ('dinleme', 'dictation'))
 
+
+DICTATION_TITLE='Dikte · Dinle ve yaz'
+DICTATION_INSTRUCTION='Kaydı dinle, duyduğun İngilizce metni yaz. Cevabı gönderdikten sonra örnek metni görebilirsin.'
+
+def dictation_prompt(record):
+    """Never show the transcription as an exercise prompt."""
+    prompt=str(record.get('prompt','')).strip()
+    answers=record.get('accept') or [record.get('correct','')]
+    key=normalize(prompt)
+    if not key or any(normalize(a) and normalize(a) in key for a in answers):
+        return DICTATION_INSTRUCTION
+    return prompt
 
 def practice_questions(category, record, phase=''):
     if category == 'lesson':
@@ -22,6 +34,11 @@ def practice_questions(category, record, phase=''):
         for index,q in enumerate(questions):
             q['prompt']=objective_prompt(record,phase,index,q['prompt'])
         return questions
+    if category=='context' and record.get('kind')=='dictation':
+        if record.get('options'):
+            raise ValueError('Dikte serbest metin yanıtı gerektirir.')
+        return [{'prompt':dictation_prompt(record),'answers':record.get('accept') or [record['correct']],
+                 'why':record.get('why',''),'dictation':True}]
     if category == 'placement' or (category == 'context' and record.get('options')):
         return [options_question(record)]
     if category == 'context' and record.get('correct') is not None:
