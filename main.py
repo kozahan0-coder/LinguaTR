@@ -120,6 +120,17 @@ def main():
                 assert normalize(expected) not in normalize('\n'.join(controller.ui['blocks']))
                 assert not controller.ui['ready']
                 controller.startQuiz();assert controller.view=='detail'
+                controller.startDictationAfterPause();assert controller.view=='detail'
+                assert not controller.ui['dictationPauseReady']
+                # Simulate only the paused player's state to exercise the actual
+                # slot, not real audio output. No exam gate is relaxed.
+                from unittest.mock import patch
+                with patch.object(controller,'_dictation_pause_ready',return_value=True):
+                    assert controller.ui['dictationPauseReady']
+                    controller.startDictationAfterPause();app.processEvents()
+                    assert controller.view=='quiz' and not controller.heard
+                    assert window.property('quizPromptVisible')
+                controller.open(rid);app.processEvents()
                 # Simulated completion for smoke only; real decoding was
                 # verified independently, not claimed by this test.
                 controller.heard=True;controller.startQuiz();app.processEvents()

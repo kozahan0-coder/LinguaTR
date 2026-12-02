@@ -126,6 +126,7 @@ def main():
         (args.output/'advanced-review-summary.json').write_text(json.dumps(stats,ensure_ascii=False,indent=2),encoding='utf-8')
         print('B1-B2 semantic review coverage: '+json.dumps(stats,ensure_ascii=True))
     finally:c.close()
+    from linguatr.practice import dictation_source_relation
     # Report actual source alignment and historical pre-answer disclosure.
     # Read-only: do not rewrite a key if a source excerpt needs investigation.
     c=Content(ROOT/'content/curriculum.sqlite3')
@@ -139,10 +140,12 @@ def main():
                                'original_answer':r['correct'],'source_text':source.get('text',''),
                                'old_context_contains_answer':bool(expected and expected in normalize(r.get('context',''))),
                                'source_relation':'exact' if expected==script else 'excerpt' if expected and expected in script else 'not_literal',
+                               'first_sentence_relation':dictation_source_relation(r['correct'],source.get('text','')),
                                'new_prompt':practice_questions('context',r)[0]['prompt']})
         assert dictations
         stats={'total':len(dictations),'old_context_contains_answer':sum(x['old_context_contains_answer'] for x in dictations),
-               'source_relations':dict(Counter(x['source_relation'] for x in dictations))}
+               'source_relations':dict(Counter(x['source_relation'] for x in dictations)),
+               'first_sentence_relations':dict(Counter(x['first_sentence_relation'] for x in dictations))}
         (args.output/'dictation-review.json').write_text(json.dumps(dictations,ensure_ascii=False,indent=2),encoding='utf-8')
         print('Dictation source audit: '+json.dumps(stats,ensure_ascii=True))
         print('Dictation example: '+json.dumps(dictations[0],ensure_ascii=True))

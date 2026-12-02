@@ -277,7 +277,8 @@ ApplicationWindow {
                         Action { text: "▶ Baştan dinle"; enabled: !vm.speechBusy && !vm.audioSetup; onClicked: backend.play() }
                         Button { text: vm.paused ? "Sürdür" : "Duraklat"; enabled: vm.playing || vm.paused; onClicked: vm.paused ? backend.resumeAudio() : backend.pauseAudio() }
                     }
-                    Muted { visible: vm.view === "detail" && vm.audio; text: vm.ready ? "Dinleme tamamlandı. Sorulara geçebilirsin." : "Soruları açmak için kaydı sonuna kadar dinle." }
+                    Muted { visible: vm.view === "detail" && vm.audio; text: vm.ready ? "Dinleme tamamlandı. Sorulara geçebilirsin." : vm.dictationPractice ? "İlk cümleyi duyduğunda Duraklat’a bas ve yazmaya geç. Gerekirse baştan dinle." : "Soruları açmak için kaydı sonuna kadar dinle." }
+                    Action { visible: vm.view === "detail" && vm.dictationPauseReady && !vm.ready; text: "İlk cümleyi dinledim, yazmaya geç"; onClicked: backend.startDictationAfterPause() }
                     Action { visible: vm.view === "detail" && vm.category === "exam" && vm.hasExamHistory && vm.examPhase === "reading"; text: "İlk sınav kaydını incele"; onClicked: backend.openFirstExamResult() }
                     Action { visible: vm.view === "detail" && vm.category === "lesson"; text: "Bu dersi öğretmene sor"; enabled: !vm.aiBusy; onClicked: backend.tutorForLesson() }
                     Action { visible: vm.view === "detail" && vm.ready; text: "Alıştırmayı başlat"; onClicked: backend.startQuiz() }

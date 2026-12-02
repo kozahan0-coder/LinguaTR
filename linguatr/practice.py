@@ -1,5 +1,6 @@
 """Compile objective practice tasks without Qt or access to student data."""
 import random
+import re
 from .engine import lesson_questions, options_question, normalize
 
 
@@ -10,7 +11,21 @@ def requires_audio(category, record, phase=''):
 
 
 DICTATION_TITLE='Dikte · Dinle ve yaz'
-DICTATION_INSTRUCTION='Kaydı dinle, duyduğun İngilizce metni yaz. Cevabı gönderdikten sonra örnek metni görebilirsin.'
+DICTATION_INSTRUCTION='Kaydın ilk cümlesini dinle ve İngilizce yaz. İlk cümleden sonra duraklatıp yazmaya geçebilirsin. Örnek metin cevaptan sonra açılır.'
+
+def dictation_pause_ready(category,record,*,view,audio_mode,paused,position_ms,has_error):
+    """Self-reported first-sentence practice; never a completed listening exam."""
+    return (category=='context' and record.get('kind')=='dictation'
+            and view=='detail' and audio_mode=='content' and paused
+            and position_ms>0 and not has_error)
+
+def dictation_source_relation(expected,source):
+    """Check authored source prefix, allowing a dialogue speaker label."""
+    if expected and source.startswith(expected):return 'initial_sentence'
+    # Only remove an initial speaker marker, not arbitrary interior text.
+    spoken=re.sub(r'^[^:\n]{1,30}:\s*','',source,count=1)
+    if expected and spoken.startswith(expected) and spoken!=source:return 'initial_sentence_after_label'
+    return 'needs_review'
 
 def dictation_prompt(record):
     """Never show the transcription as an exercise prompt."""
