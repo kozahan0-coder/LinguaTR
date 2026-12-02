@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, Property, Signal, Slot, QUrl, QProcess, QTim
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QAudioSource, QAudioFormat, QMediaDevices
 from .learning import Placement, daily_plan, assessment_status, record_exam, completed_lessons, exam_feedback
 from .migration import migrate_extended
-from .tutor import command, completion_text, course_note
+from .tutor import command, completion_text, course_note, process_diagnostic, retry_empty_or_crashed_cpu
 from .recording import write_pcm16, whisper_wav
 from .speech import bundled_executable, whisper_command, synthesis_command, read_transcript, validate_audio
 from .memory import ErrorMemory
@@ -268,7 +268,7 @@ class Controller(QObject):
         self.ai_started_at=time.monotonic();self.ai_first_output=None;self.ai_metrics={}
         self.ai_args=self._runtime_args(args)
         self.ai_gpu_retry=self.ai_args[self.ai_args.index('-ngl')+1]!='0'
-        self.ai_requested_layers=int(self.ai_args[self.ai_args.index('-ngl')+1]);self.ai_used_fallback=False;self.ai_timed_out=False
+        self.ai_requested_layers=int(self.ai_args[self.ai_args.index('-ngl')+1]);self.ai_used_fallback=False;self.ai_timed_out=False;self.ai_cpu_retried=False;self.ai_attempts=[]
         try:
             if os.name=='nt':
                 self.ai_invocation=NativeInvocation(self.student.path.parent,'ai',exe,self.ai_args)
@@ -307,9 +307,12 @@ class Controller(QObject):
         self.ai_text=(self.ai_text+chunk)[-30000:];self.changed.emit()
     def _ai_error_output(self):self.ai_err=(self.ai_err+bytes(self.ai.readAllStandardError()).decode('utf-8','replace'))[-4000:]
     def _ai_finished(self,code,status):
-        self.ai_timer.stop();self.ai_busy=False;self._ai_output();self._ai_error_output()
+        self.ai_timer.stop();self._ai_output();self._ai_error_output()
         self.ai_text = completion_text(self.ai_text + self.ai_decoder.decode(b'', final=True))
-        failed=code!=0 or status!=QProcess.ExitStatus.NormalExit or not self.ai_text.strip() or self.ai_timed_out
+        diag=process_diagnostic(code,status==QProcess.ExitStatus.NormalExit,self.ai_timed_out,self.ai_text)
+        diag['layers']=int(self.ai_args[self.ai_args.index('-ngl')+1])
+        self.ai_attempts.append(diag)
+        failed=code!=0 or not diag['normalExit'] or not diag['outputChars'] or self.ai_timed_out
         retry=retry_on_cpu(self.ai_args,self.ai_gpu_retry,self.ai_cancelled,failed)
         if retry is not None:
             self.ai_gpu_retry=False;self.ai_used_fallback=True;self.ai_timed_out=False
@@ -319,9 +322,16 @@ class Controller(QObject):
             self.message='GPU ile çalıştırma başarısız oldu. Aynı istek CPU ile tekrar deneniyor.'
             self.ai.setArguments(self.ai_args);self.ai.start();self.ai_timer.start(180000);self.changed.emit()
             return
+        retry=retry_empty_or_crashed_cpu(self.ai_args,diag,self.ai_cancelled,self.ai_cpu_retried or self.ai_used_fallback) if failed else None
+        if retry is not None:
+            self.ai_cpu_retried=True;self.ai_args=retry;self.ai_first_output=None
+            self.ai_decoder=codecs.getincrementaldecoder('utf-8')(errors='replace')
+            self.ai_text='';self.ai_err='';self.message='Yerel yanıt boş veya süreç kesildi. Bir kez yeniden deneniyor.'
+            self.ai.setArguments(self.ai_args);self.ai.start();self.ai_timer.start(180000);self.changed.emit();return
+        self.ai_busy=False
         self._release_invocation('ai')
-        self.ai_metrics={'requestedLayers':self.ai_requested_layers,'usedLayers':int(self.ai_args[self.ai_args.index('-ngl')+1]),'fallback':self.ai_used_fallback,'seconds':round(time.monotonic()-self.ai_started_at,2),'firstOutput':round(self.ai_first_output,2) if self.ai_first_output is not None else -1,'ok':not failed and not self.ai_cancelled}
-        self.message='İstek iptal edildi.' if self.ai_cancelled else ('Yerel model zaman sınırını aştı.' if self.ai_timed_out else ('Öğretmen yanıtı hazır; bu bir sınav puanı değildir.' if not failed else 'Yerel model çalışmadı: '+(self.ai_err[-600:] or 'Boş yanıt veya süreç hatası.')))
+        self.ai_metrics={'requestedLayers':self.ai_requested_layers,'usedLayers':int(self.ai_args[self.ai_args.index('-ngl')+1]),'fallback':self.ai_used_fallback,'seconds':round(time.monotonic()-self.ai_started_at,2),'firstOutput':round(self.ai_first_output,2) if self.ai_first_output is not None else -1,'ok':not failed and not self.ai_cancelled,'cpuRetried':self.ai_cpu_retried,'attempts':self.ai_attempts.copy()}
+        self.message='İstek iptal edildi.' if self.ai_cancelled else ('Yerel model zaman sınırını aştı.' if self.ai_timed_out else ('Öğretmen yanıtı hazır; bu bir sınav puanı değildir.' if not failed else 'Yerel model çalışmadı (kod '+str(code)+', '+('normal' if diag['normalExit'] else 'kesildi')+', çıktı '+str(diag['outputChars'])+' karakter): '+(self.ai_err[-600:] or 'Boş yanıt veya süreç hatası.')))
         if self.ai_exam and not self.ai_cancelled and not failed:
             try:save_result(self.student,*self.ai_exam,self.ai_text);self.message='AI çalışma değerlendirmesi kaydedildi; bağımsız eğitmen sonucu değildir.'
             except ValueError as e:self.message=str(e)

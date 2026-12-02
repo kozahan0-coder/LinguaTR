@@ -80,6 +80,7 @@ def exercise(app,b):
     start=time.monotonic()
     b.askTutor('conversation','Yeni öğrenciye İngilizce bir cümleyle merhaba de. Say hello to a new student.')
     wait_for(app,lambda:not b.ai_busy,200,lambda:'Tutor timed out: '+b.message)
+    print('Teacher attempt diagnostics:',json.dumps(b.ai_metrics,ensure_ascii=True),flush=True)
     assert 'hazır' in b.message and b.ai_text.strip(),b.message
     print('Real Qwen response:',b.ai_text.strip()[:300],flush=True)
     print(f'CPU teacher elapsed {time.monotonic()-start:.2f}s',flush=True)
