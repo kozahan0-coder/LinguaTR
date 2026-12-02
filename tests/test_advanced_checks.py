@@ -17,7 +17,7 @@ class AdvancedCheckTests(unittest.TestCase):
         cls.c.close()
 
     def test_verified_real_rows(self):
-        self.assertEqual(len(CHECKS),16)
+        self.assertEqual(len(CHECKS),61)
         for key,review in CHECKS.items():
             rid,num=key.rsplit(':',1)
             with self.subTest(key=key):

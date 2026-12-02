@@ -154,3 +154,428 @@ Kaynak: main final adayının curriculum-audit artifact 15571271465 (B1.json / B
 - c7492-B2-43/2: The result might just ___ a coincidence. (Sonuç yalnızca tesadüf olabilir.) be; modal + yalın fiil, have been geçmiş anlamı ekler.
 
 Sıradaki iş: yeni audit artifact advanced-checks.json içindeki kalan 1034 soru; sonra 30 sınavın içerik ve ses kanıtı incelemesi. Bağımsız eğitimci kalibrasyonu açık. Otomatik test öğrenme kazanımı değildir.
+
+## İkinci tur — B2 dil yapıları ve bağlaşıklık
+
+Kaynak: PR #2'nin 3e210231 koşusu 46818532685, artifact 15575030329, advanced-checks.json. İlk 60 B2 dil yapısı sorusunun 2'si önceki turdaydı. Kalan 58 sorunun ipucu ve boşluğu anahtar gösterilmeden çözüldü, sonra özgün anahtar ve ders kuralı ile karşılaştırıldı. 45 yeni soru değişti; 13 korundu. Toplam benzersiz 78 soru incelendi, 61 değiştirildi (59 alternatifli, 2 açık yapı/fiil hedefi); kalan 976 soru semantik inceleme bekliyor. İlk tur iki platformda 133 test (Windows 131 + 2 atlama) ve görünür QML etiketleri geçti.
+
+### c7-B2-01-2:1
+- İpucu: Raporu basmalarına gerek yokmuş; dijital kopyalar kabul ediliyordu.
+- Boşluk: They needn't have ___ the report; digital copies were accepted.
+- Özgün: printed
+- Öğrenci çözümü / kabul: printed out
+- Yönerge: Geçmişte gereksiz yere yapılmış eylemi üçüncü biçimle tamamla.
+- Gerekçe: Printed ve printed out basılı kopya çıkarmayı anlatır; needn't have sonrası üçüncü biçim gerekir.
+- Reddedilecek: print
+
+### c7-B2-01-2:2
+- İpucu: Teslim tarihini kaçırmak yerine ek süre isteyebilirdi.
+- Boşluk: He could have ___ for an extension instead of missing the deadline.
+- Özgün: asked
+- Öğrenci çözümü / kabul: applied
+- Yönerge: Geçmişte mümkün olan ek süre talebini ifade et.
+- Gerekçe: Ask for istemek, apply for daha resmî biçimde başvurmak demektir. Bu bağlamda ikisi de ek süre talebidir.
+- Reddedilecek: ask
+
+### c7-B2-02-1:1
+- İpucu: Teklifin iyi yönleri olsa da temel sorunu ele almıyor.
+- Boşluk: While the proposal has merits, it ___ the underlying problem.
+- Özgün: fails to address
+- Öğrenci çözümü / kabul: does not address / doesn't address
+- Yönerge: Önerinin olumlu yönüne rağmen temel sorunun ele alınmadığını belirt.
+- Gerekçe: Fails to address başarısızlığı vurgular; does not address aynı eksikliği daha nötr belirtir. Fails addressing bu kalıpta uygun değildir.
+- Reddedilecek: addresses
+
+### c7-B2-02-1:2
+- İpucu: Politika işe gidip gelenlere fayda sağlayabilir; ancak kırsal bölge sakinlerini dezavantajlı duruma düşürebilir.
+- Boşluk: The policy may benefit commuters; ___, it could disadvantage rural residents.
+- Özgün: however
+- Öğrenci çözümü / kabul: nevertheless / nonetheless / on the other hand / by contrast / in contrast
+- Yönerge: İki farklı etki arasında karşıtlık kuran bağlayıcı kullan.
+- Gerekçe: However ve on the other hand gibi bağlayıcılar karşıtlık kurar; therefore sonuç ilişkisi kurar.
+- Reddedilecek: therefore
+
+### c7-B2-02-2:1
+- İpucu: Çalışma mutlaka bir nedensellik ilişkisini kanıtlamıyor.
+- Boşluk: The study does not necessarily ___ a causal relationship.
+- Özgün: prove
+- Öğrenci çözümü / kabul: establish / demonstrate
+- Yönerge: Nedensellik için kesin kanıt sunma anlamını koru.
+- Gerekçe: Prove, establish ve demonstrate kanıtla ortaya koymayı anlatır; suggest yalnızca bir olasılığa işaret eder.
+- Reddedilecek: suggest
+
+### c7-B2-02-2:2
+- İpucu: Küçük firmalar daha büyük finansman güçlükleriyle karşılaşma eğiliminde.
+- Boşluk: Smaller firms tend ___ greater funding difficulties.
+- Özgün: to face
+- Öğrenci çözümü / kabul: to encounter / to experience
+- Yönerge: Tend sonrası mastarla karşılaşılan güçlüğü ifade et.
+- Gerekçe: Face, encounter ve experience bu bağlamda güçlükle karşılaşmayı anlatır; tend sonrası to + fiil gelir.
+- Reddedilecek: facing
+
+### c7-B2-03-1:2
+- İpucu: Belgelerin yangın sırasında yok olduğu düşünülüyor.
+- Boşluk: The documents are thought to have ___ during the fire.
+- Özgün: been destroyed
+- Öğrenci çözümü / kabul: been burned up / been burnt up
+- Yönerge: Geçmişte yok olmayı edilgen yapıyla aktar.
+- Gerekçe: Been destroyed ve been burned/burnt up belgelerin yok edildiğini anlatır. To have sonrası been + üçüncü biçim gerekir.
+- Reddedilecek: be destroyed
+
+### c7-B2-03-2:1
+- İpucu: Yola en yakın yerde yaşayan sakinler endişelerini dile getirdi.
+- Boşluk: The residents ___ closest to the road raised concerns.
+- Özgün: living
+- Öğrenci çözümü / kabul: living (hedef kısaltılmış yapı açıklandı)
+- Yönerge: İlgi cümlesini kısalt: live fiilinin -ing biçimini kullan.
+- Gerekçe: Living kısaltılmış etkin ilgi yapısıdır. Who live da anlamca geçerlidir ancak bu alıştırma kısaltılmış yapıyı ölçüyor.
+- Reddedilecek: lived
+
+### c7-B2-03-2:2
+- İpucu: Artan maliyetlerle karşı karşıya kalan ekip bütçesini gözden geçirdi.
+- Boşluk: ___ with rising costs, the team revised its budget.
+- Özgün: Faced
+- Öğrenci çözümü / kabul: Confronted
+- Yönerge: With ile edilgen participle yapısını kur.
+- Gerekçe: Faced with ve confronted with karşı karşıya kalmayı anlatır; facing tek başına kullanılır, ardından with gelmez.
+- Reddedilecek: Facing
+
+### c7-B2-04-1:1
+- İpucu: Hiçbir koşulda şifreyi açıklamamalısın.
+- Boşluk: Under no circumstances ___ the password.
+- Özgün: should you disclose
+- Öğrenci çözümü / kabul: should you reveal
+- Yönerge: Olumsuz sınırlayıcı ifadeden sonra should ile devrik yapı kur.
+- Gerekçe: Should you disclose/reveal burada aynı yasağa yakın tavsiyeyi anlatır. You should disclose normal sıra, bu yapıda devriklik gerekir.
+- Reddedilecek: you should disclose
+
+### c7-B2-04-1:2
+- İpucu: Kararın ne kadara mal olacağını pek bilmiyorlardı.
+- Boşluk: Little ___ how much the decision would cost.
+- Özgün: did they know
+- Öğrenci çözümü / kabul: did they realise / did they realize
+- Yönerge: Little ile geçmiş zamanda devrik yapı kullan.
+- Gerekçe: Did they know ve did they realise/realize burada farkında olmamayı anlatır. They knew devrik değildir.
+- Reddedilecek: they knew
+
+### c7-B2-04-2:1
+- İpucu: Kabloları bir elektrikçiye kontrol ettirmemiz gerekiyor.
+- Boşluk: We need to get the wiring ___ by an electrician.
+- Özgün: checked
+- Öğrenci çözümü / kabul: inspected / examined
+- Yönerge: Bir işi başkasına yaptırmak için get + nesne + üçüncü biçim kullan.
+- Gerekçe: Checked, inspected ve examined kontrol etmeyi anlatır; check yalın biçim, ettirgen edilgende üçüncü biçim gerekir.
+- Reddedilecek: check
+
+### c7-B2-04-2:2
+- İpucu: Yönetici ekibe rakamları yeniden inceletti.
+- Boşluk: The manager had the team ___ the figures again.
+- Özgün: review
+- Öğrenci çözümü / kabul: re-examine / reexamine / check / examine
+- Yönerge: Have + kişi + yalın fiille yeniden inceleme eylemini kur.
+- Gerekçe: Review, check ve examine rakamları incelemeyi ifade eder; have + kişi ardından to kullanılmaz.
+- Reddedilecek: to review
+
+### c7-B2-05-2:1
+- İpucu: Kanıt kesin bir sonuç vermiyor. Dolayısıyla ek araştırma gerekli.
+- Boşluk: The evidence is inconclusive. ___, further research is needed.
+- Özgün: Consequently
+- Öğrenci çözümü / kabul: Therefore / Thus / Hence / Accordingly / As a result
+- Yönerge: Önceki kanıttan çıkan sonucu bağlayan ifade kullan.
+- Gerekçe: Consequently ve therefore sonuç bildirir; despite ödünleme bildirir ve burada tek başına kullanılamaz.
+- Reddedilecek: Despite
+
+### c7-B2-05-2:2
+- İpucu: Yeterli finansman mevcut olması koşuluyla teklif uygulanabilir.
+- Boşluk: The proposal is practical ___ adequate funding is available.
+- Özgün: provided that
+- Öğrenci çözümü / kabul: provided / providing that / as long as / so long as / on condition that / if
+- Yönerge: Finansmanın varlığı koşulunu belirt.
+- Gerekçe: Provided that ve as long as koşulu belirtir; in spite of koşul değil, rağmen anlamındadır.
+- Reddedilecek: in spite of
+
+### c7-B2-11-1:1
+- İpucu: O zamana kadar kursu tamamlamış olmayacağım.
+- Boşluk: By then I won't have ___ the course.
+- Özgün: completed
+- Öğrenci çözümü / kabul: finished
+- Yönerge: Gelecekteki referans noktasına göre tamamlanmayı ifade et.
+- Gerekçe: Completed ve finished kursu bitirmeyi anlatır; won't have sonrası üçüncü biçim gerekir.
+- Reddedilecek: complete
+
+### c7-B2-11-1:2
+- İpucu: Gelecek aya kadar tüm fonları kullanmış olacağız.
+- Boşluk: By next month we will have ___ all the funds.
+- Özgün: used
+- Öğrenci çözümü / kabul: spent / used up
+- Yönerge: Gelecek ay öncesinde fonların tamamının kullanılmış olacağını ifade et.
+- Gerekçe: Used ve spent burada fonların kullanılmasını anlatır; used up tümünü tüketme vurgusu taşır.
+- Reddedilecek: use
+
+### c7-B2-12-1:1
+- İpucu: Keşke bu oda daha sessiz olsa.
+- Boşluk: I wish this room ___ quieter.
+- Özgün: were
+- Öğrenci çözümü / kabul: was
+- Yönerge: Şimdiki gerçek dışı isteği geçmiş biçimle ifade et.
+- Gerekçe: Were daha resmî varsayım biçimidir; was gündelik İngilizcede bu wish yapısında da kullanılır. Will be gerçek gelecek biçimidir.
+- Reddedilecek: will be
+
+### c7-B2-13-1:1
+- İpucu: Anket bazı grupları gözden kaçırmış olabilir; henüz doğrulayamıyoruz.
+- Boşluk: It is ___ that the survey missed some groups; we cannot verify this yet.
+- Özgün: possible
+- Öğrenci çözümü / kabul: conceivable / plausible
+- Yönerge: Doğrulanmamış olasılığı kesin iddiaya dönüştürme.
+- Gerekçe: Possible olasılığı, plausible makul olasılığı anlatır; guaranteed doğrulanmamış iddiaya kesinlik yükler.
+- Reddedilecek: guaranteed
+
+### c7-B2-13-1:2
+- İpucu: Rakamlar açıklamamızla uyumlu ancak başka açıklamalar da mümkün.
+- Boşluk: The figures are ___ our explanation, but alternatives remain plausible.
+- Özgün: consistent with
+- Öğrenci çözümü / kabul: compatible with / in line with
+- Yönerge: Rakamların açıklamayla uyumunu belirt; kanıtladıklarını söyleme.
+- Gerekçe: Consistent with, compatible with ve in line with uyumu anlatır; proof of kesin kanıt iddiasını güçlendirir.
+- Reddedilecek: proof of
+
+### c7-B2-14-1:1
+- İpucu: Sade dille yazıldığı için rehberi takip etmek kolay.
+- Boşluk: ___ in plain language, the guide is easy to follow.
+- Özgün: Written
+- Öğrenci çözümü / kabul: Worded
+- Yönerge: Rehberin nasıl yazıldığını edilgen participle ile ifade et.
+- Gerekçe: Written/worded in plain language sade dille yazılmış olmayı anlatır. Writing rehberin yazan özne olduğunu ima eder.
+- Reddedilecek: Writing
+
+### c7-B2-14-1:2
+- İpucu: Hikâyenin tamamını bilmediğim için yargıda bulunmadım.
+- Boşluk: ___ the full story, I avoided making a judgment.
+- Özgün: Not knowing
+- Öğrenci çözümü / kabul: Being unaware of
+- Yönerge: Yargıda bulunmama nedenini aynı özneye bağlı participle ile ifade et.
+- Gerekçe: Not knowing ve being unaware of bilgiden yoksun olmayı anlatır. Not known bu özneyle edilgen ve anlamca uygunsuzdur.
+- Reddedilecek: Not known
+
+### c7-B2-16-1:2
+- İpucu: Binanın haziranda açılması bekleniyor.
+- Boşluk: The building is expected ___ in June.
+- Özgün: to open
+- Öğrenci çözümü / kabul: to be opened
+- Yönerge: Beklenen açılışı to + fiil yapısıyla ifade et.
+- Gerekçe: To open binanın açılışını, to be opened birileri tarafından açılmasını vurgular; ikisi de Türkçe ipucuna uyar.
+- Reddedilecek: opening
+
+### c7-B2-17-1:1
+- İpucu: Bu kaygılara rağmen küçük bir deneme yararlı olabilir.
+- Boşluk: ___ these concerns, a small trial could be useful.
+- Özgün: Despite
+- Öğrenci çözümü / kabul: In spite of
+- Yönerge: İsim öbeğinden önce rağmen anlamı veren ifade kullan.
+- Gerekçe: Despite ve in spite of isim öbeği alır. Although ardından normalde özne ve fiil gerekir.
+- Reddedilecek: Although
+
+### c7-B2-17-1:2
+- İpucu: Veriler eksik. Yine de geçici bir karar gerekebilir.
+- Boşluk: The data are incomplete. ___, a provisional decision may be necessary.
+- Özgün: Nonetheless
+- Öğrenci çözümü / kabul: Nevertheless / Even so / Still / However
+- Yönerge: Eksikliğe rağmen kararın gerekebileceğini bağla.
+- Gerekçe: Nonetheless ve nevertheless olumsuzluğa rağmen sonucu bağlar; in other words önceki fikri yeniden ifade eder.
+- Reddedilecek: In other words
+
+### c7-B2-18-1:1
+- İpucu: İki seçenek tamir ve değiştirme. İlki özgün cihazı korur.
+- Boşluk: The two options are repair and replacement. The ___ keeps the original device.
+- Özgün: former
+- Öğrenci çözümü / kabul: first / first option
+- Yönerge: Önceki iki seçenekten ilkine, yani tamire gönderme yap.
+- Gerekçe: Former ve first ilk seçeneği gösterir; latter ikinci seçenektir.
+- Reddedilecek: latter
+
+### c7-B2-18-1:2
+- İpucu: Rapor bir risk belirliyor. Bu risk lansmandan önce değerlendirilmeli.
+- Boşluk: The report identifies a risk. ___ should be assessed before launch.
+- Özgün: This risk
+- Öğrenci çözümü / kabul: It / That risk
+- Yönerge: Bir önceki cümledeki riske açıkça gönderme yap.
+- Gerekçe: This risk, that risk ve it aynı tekil riske gönderme yapabilir. These risk tekil/çoğul uyumsuzdur.
+- Reddedilecek: These risk
+
+### c7-B2-19-1:1
+- İpucu: Sonucu birkaç etken açıklayabilir.
+- Boşluk: ___ factors may explain the result.
+- Özgün: Several
+- Öğrenci çözümü / kabul: A few / A number of
+- Yönerge: Sınırlı sayıda çoğul etkenden söz et.
+- Gerekçe: Several ve a few birkaç etkeni belirtir; a number of belirsiz sayıda etkeni anlatır. Much sayılamayan isimlerle kullanılır.
+- Reddedilecek: Much
+
+### c7-B2-19-1:2
+- İpucu: Yanıtlayanların önemli bir bölümü karşı çıktı.
+- Boşluk: A significant ___ of the respondents disagreed.
+- Özgün: proportion
+- Öğrenci çözümü / kabul: percentage / share
+- Yönerge: Yanıtlayanların içindeki önemli bir payı ifade et.
+- Gerekçe: Proportion, percentage ve share grubun bir bölümünü anlatır. Amount sayılabilir kişilerle bu bağlamda uygun değildir.
+- Reddedilecek: amount
+
+### c7-B2-20-1:1
+- İpucu: Başka etkenler farka katkıda bulunmuş olabilir.
+- Boşluk: Other factors may have ___ the difference.
+- Özgün: contributed to
+- Öğrenci çözümü / kabul: played a part in / played a role in
+- Yönerge: Etkenlerin olası katkısını kesin nedensellikten ayır.
+- Gerekçe: Contributed to ve played a part/role in katkıyı anlatır; caused daha güçlü nedensellik iddiasıdır.
+- Reddedilecek: caused
+
+### c7-B2-20-1:2
+- İpucu: Örneklem kesin sonuçlar çıkarmak için çok küçük.
+- Boşluk: The sample is too small to draw ___ conclusions.
+- Özgün: firm
+- Öğrenci çözümü / kabul: definitive / conclusive / certain
+- Yönerge: Sonuçların kesinliğini niteleyen sıfat kullan.
+- Gerekçe: Firm, definitive ve conclusive sağlam/kesin sonuçları anlatır; certainly zarftır ve conclusions ismini burada niteleyemez.
+- Reddedilecek: certainly
+
+### c7-B2-21-1:1
+- İpucu: Ekip geçen hafta kanıtları gözden geçirdi.
+- Boşluk: The team ___ the evidence last week.
+- Özgün: reviewed
+- Öğrenci çözümü / kabul: examined / looked over
+- Yönerge: Geçen hafta yapılan incelemeyi geçmiş zaman fiiliyle ifade et.
+- Gerekçe: Reviewed ve examined incelemeyi anlatır; looked over daha gündelik bir ifadedir. Review of isim öbeğidir, çekimli fiil değildir.
+- Reddedilecek: review of
+
+### c7-B2-21-1:2
+- İpucu: Denemeyi uzatma kararı tartışmalıydı.
+- Boşluk: The ___ to extend the trial was controversial.
+- Özgün: decision
+- Öğrenci çözümü / kabul: choice
+- Yönerge: Denemeyi uzatmaya yönelik kararı isimle ifade et.
+- Gerekçe: Decision ve choice karar/seçim anlamına gelir; decide fiildir.
+- Reddedilecek: decide
+
+### c7-B2-22-1:1
+- İpucu: Atığı azaltmak için tasarlanan önlemler maliyetliydi.
+- Boşluk: The measures ___ to reduce waste were costly.
+- Özgün: designed
+- Öğrenci çözümü / kabul: intended
+- Yönerge: Önlemlerin amacını edilgen participle ile belirt.
+- Gerekçe: Designed ve intended önlemlerin hedefini anlatır; designing önlemleri tasarlayan özne yapar.
+- Reddedilecek: designing
+
+### c7-B2-23-1:1
+- İpucu: Her iki taraf uyduğu sürece anlaşma geçerlidir.
+- Boşluk: The agreement is valid ___ both parties comply.
+- Özgün: as long as
+- Öğrenci çözümü / kabul: so long as / provided that / provided / on condition that
+- Yönerge: Anlaşmanın geçerliliğini iki tarafın uyma koşuluna bağla.
+- Gerekçe: As long as süreklilik, provided that koşul vurgusu taşır; despite rağmen anlamındadır.
+- Reddedilecek: despite
+
+### c7-B2-23-1:2
+- İpucu: Müsaitlik durumuna bağlı olarak ek personel sağlayabiliriz.
+- Boşluk: ___ availability, we can provide extra staff.
+- Özgün: Subject to
+- Öğrenci çözümü / kabul: Depending on
+- Yönerge: Ek personel sağlanmasının müsaitliğe bağlı olduğunu belirt.
+- Gerekçe: Subject to daha resmî koşul, depending on daha nötr bağlılık ifadesidir.
+- Reddedilecek: Although to
+
+### c7-B2-24-1:2
+- İpucu: Daha fazla bilgi edinene kadar beklemeyi tercih ederim.
+- Boşluk: I'd rather ___ until we have more information.
+- Özgün: wait
+- Öğrenci çözümü / kabul: hold off
+- Yönerge: Rather sonrası yalın fiille beklemeyi tercih ettiğini anlat.
+- Gerekçe: Wait ve hold off bekleme/ertelemeyi ifade eder; would rather sonrası to kullanılmaz.
+- Reddedilecek: to wait
+
+### c7-B2-25-1:1
+- İpucu: Alarm çaldığında ayrılmak üzereydiler.
+- Boşluk: They were about ___ when the alarm rang.
+- Özgün: to leave
+- Öğrenci çözümü / kabul: to go / to depart
+- Yönerge: About to yapısıyla çok yakın geçmiş niyeti ifade et.
+- Gerekçe: To leave, to go ve to depart ayrılmak üzere olmayı ifade eder; about to ardından yalın fiil gelir.
+- Reddedilecek: leaving
+
+### c7-B2-25-1:2
+- İpucu: Taşınmadan önce onu görmeyi ummuştum.
+- Boşluk: I had hoped ___ her before she moved.
+- Özgün: to see
+- Öğrenci çözümü / kabul: to meet
+- Yönerge: Taşınmadan önce görüşme umudunu mastarla ifade et.
+- Gerekçe: To see ve to meet burada görüşme umudunu anlatabilir; meet bir buluşmayı daha belirgin kılar. Hoped sonrası bu anlamda to + fiil kullanılır.
+- Reddedilecek: seeing
+
+### c7-B2-26-1:1
+- İpucu: Politikanın istenmeyen etkileri olabileceği konusunda uyarıyor.
+- Boşluk: She ___ that the policy could have unintended effects.
+- Özgün: warns
+- Öğrenci çözümü / kabul: cautions
+- Yönerge: Olası olumsuz etkiye yönelik uyarıyı aktar.
+- Gerekçe: Warns ve cautions uyarı bildirir; agrees bir görüşü kabul etmeyi anlatır.
+- Reddedilecek: agrees
+
+### c7-B2-26-1:2
+- İpucu: Çalışma cihazın basınç altında nasıl çalıştığını gösteriyor.
+- Boşluk: The study ___ how the device works under pressure.
+- Özgün: demonstrates
+- Öğrenci çözümü / kabul: shows / illustrates
+- Yönerge: Çalışmanın cihazın işleyişini gösterdiğini belirt.
+- Gerekçe: Demonstrates güçlü gösterme, shows nötr gösterme, illustrates örnekle açıklama anlamındadır; wonders soru/merak bildirir.
+- Reddedilecek: wonders
+
+### c7-B2-27-1:1
+- İpucu: Maliyetler artsa da talep sabit kaldı.
+- Boşluk: ___ costs increased, demand remained stable.
+- Özgün: Even though
+- Öğrenci çözümü / kabul: Although / Though / While
+- Yönerge: Maliyet artışına rağmen talebin sabitliğini bağla.
+- Gerekçe: Even though, although ve though ödünleme kurar; while bu karşıt bağlamda kullanılabilir. Because of neden bildirir.
+- Reddedilecek: Because of
+
+### c7-B2-27-1:2
+- İpucu: İlk seçenek zaman kazandırır; buna karşılık ikincisi para kazandırır.
+- Boşluk: The first option saves time; ___, the second saves money.
+- Özgün: by contrast
+- Öğrenci çözümü / kabul: in contrast / on the other hand / however
+- Yönerge: İki seçeneğin farklı faydalarını karşılaştır.
+- Gerekçe: By contrast, in contrast ve on the other hand farklılık gösterir; as a result sonuç ilişkisi kurar.
+- Reddedilecek: as a result
+
+### c7-B2-28-1:1
+- İpucu: Öncelik gereksiz gecikmeleri azaltmak olmalı.
+- Boşluk: The priority should be ___ unnecessary delays.
+- Özgün: to reduce
+- Öğrenci çözümü / kabul: reducing / to cut / cutting
+- Yönerge: Önceliği bir eylem olarak ifade et.
+- Gerekçe: To reduce ve reducing burada önceliği belirtir; cut azaltma anlamında da kullanılabilir. Reduce tek başına be sonrasında uygun değildir.
+- Reddedilecek: reduce
+
+### c7-B2-28-1:2
+- İpucu: Küçük ölçekli bir deneme yapmayı öneriyoruz.
+- Boşluk: We propose ___ a small-scale trial.
+- Özgün: conducting
+- Öğrenci çözümü / kabul: carrying out / running / to conduct / to carry out / to run
+- Yönerge: Küçük bir deneme yapma önerisini ifade et.
+- Gerekçe: Propose conducting bir öneri sunar; propose to conduct kendi niyet/planını da vurgulayabilir. Carry out/run denemeyi gerçekleştirmektir.
+- Reddedilecek: to conducting
+
+### Korunan sorular
+
+- c7-B2-03-1:1 — that: raporlama that yan cümlesi.
+- c7-B2-05-1:1 — that: suggest + that; bu boşlukta bağlaç.
+- c7-B2-05-1:2 — between: iki öğeyi birbirinden ayırma.
+- c7-B2-12-1:2 — had saved: geçmiş pişmanlık past perfect.
+- c7-B2-15-1:1 — that: cleft yapısı.
+- c7-B2-15-1:2 — was: tekil özne ve geçmiş bağlam.
+- c7-B2-16-1:1 — that: raporlama yan cümlesi.
+- c7-B2-22-1:2 — of: shortage of kalıbı.
+- c7-B2-24-1:1 — approach: yaklaşım, solution çözüm anlamı taşır.
+- c7-B2-29-1:1 — by: farkın miktarını belirtir.
+- c7-B2-29-1:2 — than: karşılaştırma bağlacı.
+- c7-B2-30-1:1 — with: consistent with kalıbı.
+- c7-B2-30-1:2 — out: rule out kalıbı.

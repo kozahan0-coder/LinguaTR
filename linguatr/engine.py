@@ -133,7 +133,7 @@ class Quiz:
             before,after=q['reviewed_parts']
             why='Senin cümlen: '+before+str(text).strip()[:200]+after+'\n'+why
             if not ok:
-                why+='\nBu kontrolde hedeflenen anlam veya yapı karşılanmadı; başka bağlamlarda geçerli İngilizce ifadeler olabilir.'
+                why+='\nBu yanıt bu kontrolün kabul listesinde değil. Hedef anlamı ve yapıyı örnekle karşılaştır; başka geçerli İngilizce ifadeler de olabilir.'
         return ok,q['answers'],why
 
 def lesson_questions(record):
