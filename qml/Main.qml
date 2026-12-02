@@ -11,6 +11,10 @@ ApplicationWindow {
     title: "LinguaTR · " + vm.versionLabel
     color: "#f5f7fa"
     property var vm: backend.ui
+    readonly property string quizPromptText: quizPromptLabel.text
+    readonly property bool quizPromptVisible: quizPromptLabel.visible
+    readonly property string quizFeedbackText: quizFeedbackLabel.text
+    readonly property bool quizFeedbackVisible: quizFeedbackLabel.visible
     property color ink: "#172b3b"
     property color muted: "#597080"
     property color accent: "#176b63"
@@ -285,7 +289,7 @@ ApplicationWindow {
                     TextArea { id: draft; visible: vm.view === "detail" && ["lesson","speaking","immersion"].indexOf(vm.category)>=0; Layout.fillWidth: true; Layout.preferredHeight: 100; placeholderText: "Kendi yanıtını yaz (isteğe bağlı)"; wrapMode: TextEdit.Wrap }
                     Button { visible: draft.visible; text: "Taslağı kaydet"; enabled: draft.text.trim().length>0; onClicked: { backend.saveDraft(draft.text) } }
                     Body { visible: vm.view === "quiz"; text: vm.progress; font.bold: true }
-                    Body { objectName: "lessonQuizPrompt"; visible: vm.view === "quiz" && !vm.finished; text: vm.prompt }
+                    Body { id: quizPromptLabel; visible: vm.view === "quiz" && !vm.finished; text: vm.prompt }
                     Repeater { model: vm.view === "quiz" && !vm.finished ? vm.options : []
                         delegate: Action { required property string modelData; text: modelData; onClicked: backend.answer(modelData) }
                     }
@@ -293,7 +297,7 @@ ApplicationWindow {
                         TextField { id: answer; Layout.fillWidth: true; placeholderText: "Cevabını yaz"; onAccepted: { backend.answer(text); clear() } }
                         Button { text: "Kontrol et"; onClicked: { backend.answer(answer.text); answer.clear() } }
                     }
-                    Body { objectName: "lessonQuizFeedback"; visible: vm.view === "quiz" && vm.feedback.length>0; text: vm.feedback; color: win.accent }
+                    Body { id: quizFeedbackLabel; visible: vm.view === "quiz" && vm.feedback.length>0; text: vm.feedback; color: win.accent }
                     Action { visible: vm.view === "quiz" && vm.finished; text: vm.category === "exam" && vm.examPhase === "reading" ? "Dinleme bölümüne geç" : "Bitir"; onClicked: backend.finish() }
                     Body { visible: vm.view === "profile"; text: "Öğrenci kayıtları yerel SQLite veritabanında saklanır. RC7 yedeğindeki eşleşen dersler, kelime tekrarları, kütüphane ve konuşma geçmişi ile taslaklar aktarılır. Diğer bilgiler arşivlenir." }
                     Action { visible: vm.view === "profile"; text: "RC7 JSON veya SQLite yedeğini aktar"; onClicked: importer.open() }

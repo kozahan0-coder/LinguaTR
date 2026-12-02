@@ -32,7 +32,6 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - run: python tools/verify_audio.py audio
-      - run: python tools/smoke_qt.py
       - name: A0-B2 müfredat denetimi ve inceleme paketi
         if: runner.os == 'Linux'
         run: python tools/audit_curriculum.py --output "$RUNNER_TEMP/curriculum-audit"
@@ -43,3 +42,4 @@ jobs:
           path: ${{ runner.temp }}/curriculum-audit/
           if-no-files-found: error
           retention-days: 30
+      - run: python tools/smoke_qt.py
