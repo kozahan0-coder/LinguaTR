@@ -1,4 +1,5 @@
 import json,sqlite3,tempfile,unittest
+from contextlib import closing
 from pathlib import Path
 from linguatr.engine import Student
 from linguatr.memory import ErrorMemory
@@ -19,7 +20,8 @@ class NativeBackupTests(unittest.TestCase):
         self.assertEqual(self.student.setting('level'),'A1');self.assertFalse(self.student.done('lesson','new'))
         self.assertEqual(len(memory.list('A1')),1);self.assertEqual(memory.list('B2'),[])
         self.assertEqual(path.read_bytes(),before)
-        with sqlite3.connect(result['undo']) as db:self.assertEqual(json.loads(db.execute("SELECT value FROM settings WHERE key='level'").fetchone()[0]),'B2')
+        with closing(sqlite3.connect(result['undo'])) as db, db:
+            self.assertEqual(json.loads(db.execute("SELECT value FROM settings WHERE key='level'").fetchone()[0]),'B2')
         self.assertEqual(result['counts']['attempts'],1)
     def test_restore_old_without_optional_table(self):
         backup=self.student.backup(self.root/'no-memory.sqlite3')
@@ -32,7 +34,8 @@ class NativeBackupTests(unittest.TestCase):
         self.assertEqual(p.read_bytes(),b'keep')
     def test_wrong_db(self):
         path=self.root/'wrong.sqlite3'
-        with sqlite3.connect(path) as db:db.execute('CREATE TABLE snapshots(id INTEGER)')
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute('CREATE TABLE snapshots(id INTEGER)')
         with self.assertRaises(ValueError):restore_backup(self.student,path)
         self.assertEqual(self.student.setting('level'),'A1');self.assertFalse(list(self.root.glob('before-restore*')))
     def test_corrupt(self):
@@ -41,16 +44,19 @@ class NativeBackupTests(unittest.TestCase):
         self.assertTrue(self.student.lesson_passed('first'))
     def test_schema_trigger_rejected(self):
         p=self.student.backup(self.root/'trigger.sqlite3')
-        with sqlite3.connect(p) as db:db.execute('CREATE TRIGGER surprise AFTER INSERT ON settings BEGIN DELETE FROM attempts; END')
+        with closing(sqlite3.connect(p)) as db, db:
+            db.execute('CREATE TRIGGER surprise AFTER INSERT ON settings BEGIN DELETE FROM attempts; END')
         with self.assertRaises(ValueError):restore_backup(self.student,p)
         self.assertTrue(self.student.lesson_passed('first'))
     def test_invalid_json_rejected(self):
         p=self.student.backup(self.root/'json.sqlite3')
-        with sqlite3.connect(p) as db:db.execute("UPDATE attempts SET detail='broken'")
+        with closing(sqlite3.connect(p)) as db, db:
+            db.execute("UPDATE attempts SET detail='broken'")
         with self.assertRaises(ValueError):inspect_backup(p)
     def test_invalid_score_rejected(self):
         p=self.student.backup(self.root/'score.sqlite3')
-        with sqlite3.connect(p) as db:db.execute('UPDATE attempts SET score=99')
+        with closing(sqlite3.connect(p)) as db, db:
+            db.execute('UPDATE attempts SET score=99')
         with self.assertRaises(ValueError):restore_backup(self.student,p)
         self.assertTrue(self.student.lesson_passed('first'))
     def test_same_db(self):

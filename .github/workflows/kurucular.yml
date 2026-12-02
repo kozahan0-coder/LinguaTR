@@ -1,0 +1,76 @@
+name: Kurulum paketlerini sına
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: GitHub Releases etiketi
+        default: v9.0-beta
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  kurulum:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            asset: LinguaTR_9.0_Ubuntu_amd64.deb
+          - os: windows-2022
+            asset: LinguaTR_9.0_Windows_Setup.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      ASSET: ${{ matrix.asset }}
+      QT_QUICK_BACKEND: software
+    steps:
+      - name: Kurucuyu ve SHA-256 listesini indir
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --pattern SHA256SUMS
+          awk -v asset="$ASSET" '$2 == asset {print; n++} END {if (n != 1) exit 1}' SHA256SUMS > check.txt
+          sha256sum --check check.txt
+      - name: Ubuntu kurulumu, X11 üzerinden Qt ve kaldırma
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y "./$ASSET" xvfb xauth
+          test -f /usr/share/applications/linguatr-desktop.desktop
+          QT_QPA_PLATFORM=xcb xvfb-run -a /opt/linguatr/LinguaTR --smoke-test
+          sudo apt-get remove -y linguatr-desktop
+          test ! -e /opt/linguatr/LinguaTR
+      - name: Windows kurulumu, Başlat kısayolu, Qt ve kaldırma
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: windows
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Start-Process -FilePath (Resolve-Path $env:ASSET) -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Kurucu hata kodu $($setup.ExitCode)" }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs/LinguaTR9'
+          $menu = [Environment]::GetFolderPath('Programs')
+          $lnk = Join-Path $menu 'LinguaTR 9/LinguaTR.lnk'
+          if (!(Test-Path $lnk)) { throw 'Başlat kısayolu bulunamadı' }
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          if ($shortcut.TargetPath -ne (Join-Path $dir 'pythonw.exe') -or !$shortcut.Arguments.Contains('main.py')) { throw 'Kısayol hedefi hatalı' }
+          & (Join-Path $dir 'python.exe') -B (Join-Path $dir 'main.py') --smoke-test
+          if ($LASTEXITCODE -ne 0) { throw "Kurulu Qt uygulaması hata kodu $LASTEXITCODE" }
+          $registry = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/LinguaTR9Beta'
+          if (!(Test-Path $registry)) { throw 'Kaldırma kaydı eksik' }
+          $proc = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Kaldırıcı hata kodu $($proc.ExitCode)" }
+          $until = (Get-Date).AddSeconds(45)
+          while ((Test-Path $registry) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
+          if ((Test-Path $registry) -or (Test-Path $lnk) -or (Test-Path (Join-Path $dir 'python.exe'))) { throw 'Kaldırma tamamlanmadı' }

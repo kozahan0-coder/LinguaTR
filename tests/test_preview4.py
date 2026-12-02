@@ -8,7 +8,14 @@ class EngineInstallTests(unittest.TestCase):
         self.t=tempfile.TemporaryDirectory();self.addCleanup(self.t.cleanup);self.root=Path(self.t.name);self.archive=self.root/'engine.zip';self.dest=self.root/'store'
     def make(self,entries):
         with zipfile.ZipFile(self.archive,'w') as z:
-            for name,data in entries:z.writestr(name,data)
+            for name,data in entries:
+                if isinstance(name, str):
+                    entry = zipfile.ZipInfo(name)
+                    # Preserve the archive entry spelling on every host.
+                    entry.filename = name
+                else:
+                    entry = name
+                z.writestr(entry,data)
         return hashlib.sha256(self.archive.read_bytes()).hexdigest()
     def install(self,digest,**kwargs):return install_engine('llama',self.archive,digest,self.dest,windows=False,**kwargs)
     def test_valid_install_no_execution(self):

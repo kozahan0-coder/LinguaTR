@@ -8,7 +8,7 @@ from linguatr.recording import write_pcm16
 
 class SpeechMemory(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory(); self.p=Path(self.tmp.name); self.student=Student(self.p/'student.sqlite3')
+        self.tmp=tempfile.TemporaryDirectory(); self.p=Path(self.tmp.name).resolve(); self.student=Student(self.p/'student.sqlite3')
     def tearDown(self): self.student.close(); self.tmp.cleanup()
     def file(self,name):
         p=self.p/name;p.write_bytes(b'test');return p

@@ -32,7 +32,7 @@ def install_engine(kind, archive, digest, root, cancelled=lambda:False, progress
             infos=z.infolist();seen=set();candidates=[];total=0
             if not infos or len(infos)>MAX_FILES:raise ValueError('ZIP dosya sayısı geçersiz.')
             for i in infos:
-                check_cancel();name=i.filename;parts=name.rstrip('/').split('/')
+                check_cancel();name=i.orig_filename;parts=name.rstrip('/').split('/')
                 if not name or '\\' in name or any(not p or p in ('.','..') or p.endswith(('.', ' ')) or re.search(r'[:<>"|?*\x00-\x1f]',p) or re.fullmatch(r'(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?',p,re.I) for p in parts):raise ValueError('Güvensiz arşiv yolu.')
                 mode=i.external_attr>>16;typ=stat.S_IFMT(mode)
                 if typ not in (0,stat.S_IFREG,stat.S_IFDIR):raise ValueError('Arşiv bağlantısı veya özel dosya reddedildi.')

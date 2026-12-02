@@ -10,7 +10,7 @@ class Workflows(unittest.TestCase):
     def setUpClass(cls):cls.content=Content(ROOT/'content/curriculum.sqlite3')
     @classmethod
     def tearDownClass(cls):cls.content.close()
-    def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.p=Path(self.tmp.name);self.s=Student(self.p/'student.sqlite3')
+    def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.p=Path(self.tmp.name).resolve();self.s=Student(self.p/'student.sqlite3')
     def tearDown(self):self.s.close();self.tmp.cleanup()
     def test_placement_full(self):
         p=Placement(self.content);n=0
