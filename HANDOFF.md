@@ -27,3 +27,7 @@
 ## RC1 aday akışı uygulaması — 2 Aralık 2026
 
 `build-candidate.yml` ve ortak kurucu kabul akışı eklendi. Güncel **tek görev**, aday iş akışının aynı SHA için build, kaynak ZIP ve iki kurulum sonucunu incelemek; eksik veya başarısız adım varsa düzeltmek. Yeşil kanıt olmadan RC1 veri sürekliliğine geçme. Actions: https://github.com/kozahan0-coder/LinguaTR/actions/workflows/build-candidate.yml . Eski beta değişmedi. İlk çalışmanın sonucu bu commit içinde henüz yok.
+
+## RC1 veri sürekliliği — 2 Aralık 2026
+
+Önceki aday `84e79cd83d66ed4d7f03ab2b649158173863f4b5` [run 46797241716](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46797241716) başarıyla tamamlandı. Yeni çalışma sınırlı RC7 okuma, tek işlemde aktarım, diskte yedek hazırlama ve eski kaynakla üretilen anonim profilin kurulu adayda kontrolünü ekledi. **Tek sonraki görev:** yeni SHA için kaynak CI ve iki aday kabul işini doğrula; başarıdan sonra gerçek eski kurucu ile aynı profil yükseltme açığını değerlendir, ardından RC2. Eski kaynak fixture gerçek eski GUI etkileşimi değildir. Yeni aday sonuçları henüz yok.

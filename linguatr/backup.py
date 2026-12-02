@@ -20,7 +20,14 @@ OPTIONAL = {
 MAX_BYTES=512*1024*1024
 
 
+def _check_size(db):
+    pages=db.execute('PRAGMA page_count').fetchone()[0]
+    size=db.execute('PRAGMA page_size').fetchone()[0]
+    if pages*size>MAX_BYTES:raise ValueError('Yedek dosyası geçersiz veya çok büyük.')
+
+
 def _check(db):
+    _check_size(db)
     db.execute('PRAGMA trusted_schema=OFF')
     if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':
         raise ValueError('SQLite bütünlük kontrolü başarısız.')
@@ -48,7 +55,16 @@ def _check(db):
 def _source(path):
     path=Path(path).resolve(strict=True)
     if not path.is_file() or path.stat().st_size>MAX_BYTES:raise ValueError('Yedek dosyası geçersiz veya çok büyük.')
-    return sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=5)
+    db=sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=5)
+    try:
+        db.execute('PRAGMA trusted_schema=OFF')
+        db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH,32*1024*1024)
+        db.execute('BEGIN')
+        _check_size(db) # Includes committed WAL pages in the pinned read snapshot.
+        return db
+    except BaseException:
+        db.close()
+        raise
 
 
 def inspect_backup(path):
@@ -63,6 +79,7 @@ def write_backup(db,destination):
     os.close(fd)
     try:
         with closing(sqlite3.connect(temp)) as target:
+            _check_size(db)
             db.backup(target)
             _check(target)
         # Exclusive creation; do not overwrite even if another process created it.
@@ -79,17 +96,20 @@ def restore_backup(student,source):
     existing sqlite connection stays valid, including references in ErrorMemory.
     """
     path=Path(source).resolve(strict=True)
-    if path==student.path.resolve():raise ValueError('Etkin veritabanı geri yükleme kaynağı olamaz.')
-    with closing(_source(path)) as src, closing(sqlite3.connect(':memory:')) as staged:
-        _check(src)
-        src.backup(staged)
-        counts=_check(staged)
-        name='before-restore-'+dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')+'.sqlite3'
-        undo=write_backup(student.db,student.path.parent/name)
-        try:
-            staged.backup(student.db)
-            _check(student.db)
-        except Exception:
-            with closing(_source(undo)) as original:original.backup(student.db)
-            raise
+    if path==student.path.resolve() or path.samefile(student.path):raise ValueError('Etkin veritabanı geri yükleme kaynağı olamaz.')
+    # Stage on disk instead of allocating the entire backup in RAM. The temporary
+    # directory is removed after all SQLite connections are closed, also on Windows.
+    with tempfile.TemporaryDirectory(prefix='.linguatr-restore-',dir=student.path.parent) as tmp:
+        with closing(_source(path)) as src, closing(sqlite3.connect(Path(tmp)/'staged.sqlite3')) as staged:
+            staged.setlimit(sqlite3.SQLITE_LIMIT_LENGTH,32*1024*1024)
+            src.backup(staged)
+            counts=_check(staged)
+            name='before-restore-'+dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')+'.sqlite3'
+            undo=write_backup(student.db,student.path.parent/name)
+            try:
+                staged.backup(student.db)
+                _check(student.db)
+            except Exception:
+                with closing(_source(undo)) as original:original.backup(student.db)
+                raise
     return {'counts':counts,'undo':str(undo)}

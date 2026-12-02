@@ -32,3 +32,11 @@ GitHub Actions → **Masaüstü testleri** ile kaynakları, **Kurulum paketlerin
 ## RC1 aday üretimi — yeni kabul, henüz kanıtlanmadı
 
 Aday workflow checkout SHA’sını sabitler; ZIP içindeki izlenen dosyaların baytlarını ve çalıştırma izinlerini kontrol eder. Ayrı temiz klasörde preflight, 37.160 kayıt, unittest, 931 ses özeti ve Qt smoke çalışır. Ubuntu 24.04 build, doğrulanan Windows embed/Qt girdileri ve NSIS; aynı çalışma artifact’inden Ubuntu 24.04 ve Windows Server 2022 kurulum, Qt gezinmesi, kısayol kontrolü ve kaldırma. `SOURCE_SHA` ve dört SHA-256 girdisi her kabul işinde kontrol edilir. Gerçek run/attempt ve sonuçlar henüz kaydedilmedi; eski testler adayın kanıtı değildir. Sürüm yayımlanmaz. Windows 10/11 etkileşimli masaüstü ve fiziksel donanım kapsam dışı.
+
+## RC1 önceki aday kabulü — doğrulandı
+
+SHA 84e79cd83d66ed4d7f03ab2b649158173863f4b5, run 46797241716: build başarılı; 1803 izlenen dosya, temiz ZIP 84 test ve 931/931 ses, Qt offscreen; Ubuntu kurulu Qt xcb, Windows Server 2022 kurulu Qt windows, kısayol ve kaldırma başarılı. Her iki iş aynı artifact digest c8dc894f09bc92f270b0a38ea09d121257fdad33472cb51b9d4bf43dccb3d9ba ve SOURCE_SHA doğruladı. Artifact 15564464266. Kaynak run 46797241752: Ubuntu 84/84, Windows 82 geçti/2 atlandı (POSIX shell, eSpeak).
+
+## RC1 veri sürekliliği — yeni kabul bekleniyor
+
+13 yeni regresyon testi: JSON sınırı, SQLite TEXT/BLOB, yanlış hash, geçersiz veri, işlem geri alma, diskte hazırlama, WAL mantıksal boyutu ve hardlink. Kurulu adayda önceki SHA'nın gerçek Student koduyla oluşturulan anonim profil, ders/tekrar/taslak/ayar karşılaştırması, yedek/geri yükleme ve geri alma dosyası. Bu senaryo eski kurucu ile UI yükseltmesi değil. Yeni SHA için run ve sonuçlar henüz yok.

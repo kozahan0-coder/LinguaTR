@@ -73,6 +73,21 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           python tools/candidate_manifest.py verify "$RUNNER_TEMP/linguatr-candidate" "$EXPECTED_SHA"
           mv "$RUNNER_TEMP/linguatr-candidate/$ASSET" .
+      - uses: actions/checkout@v4
+        if: inputs.candidate != ''
+        with:
+          ref: 84e79cd83d66ed4d7f03ab2b649158173863f4b5
+          path: previous-source
+          persist-credentials: false
+          sparse-checkout: linguatr
+      - name: Eski kaynak koduyla anonim profil oluştur
+        if: inputs.candidate != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp linguatr/continuity.py previous-source/linguatr/continuity.py
+          cd previous-source
+          python -c "import sys; from linguatr.continuity import seed; seed(sys.argv[1])" "$RUNNER_TEMP/linguatr-profile"
       - name: Kurucuyu ve SHA-256 listesini indir
         if: inputs.candidate == ''
         shell: bash
@@ -92,6 +107,9 @@ jobs:
           test -f /usr/share/applications/linguatr-desktop.desktop
           grep -Fx 'Exec=/opt/linguatr/LinguaTR' /usr/share/applications/linguatr-desktop.desktop
           QT_QPA_PLATFORM=xcb xvfb-run -a /opt/linguatr/LinguaTR --smoke-test
+          if [ -n "$CANDIDATE" ]; then
+            /opt/linguatr/LinguaTR --rc1-profile-test "$RUNNER_TEMP/linguatr-profile"
+          fi
           sudo apt-get remove -y linguatr-desktop
           test ! -e /opt/linguatr/LinguaTR
       - name: Windows kurulumu, Başlat kısayolu, Qt ve kaldırma
@@ -111,6 +129,10 @@ jobs:
           if ($shortcut.TargetPath -ne (Join-Path $dir 'pythonw.exe') -or !$shortcut.Arguments.Contains('main.py')) { throw 'Kısayol hedefi hatalı' }
           & (Join-Path $dir 'python.exe') -B (Join-Path $dir 'main.py') --smoke-test
           if ($LASTEXITCODE -ne 0) { throw "Kurulu Qt uygulaması hata kodu $LASTEXITCODE" }
+          if ($env:CANDIDATE) {
+            & (Join-Path $dir 'python.exe') -B (Join-Path $dir 'main.py') --rc1-profile-test (Join-Path $env:RUNNER_TEMP 'linguatr-profile')
+            if ($LASTEXITCODE -ne 0) { throw 'RC1 profil sürekliliği başarısız' }
+          }
           $registry = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/LinguaTR9Beta'
           if (!(Test-Path $registry)) { throw 'Kaldırma kaydı eksik' }
           $proc = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru

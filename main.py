@@ -8,6 +8,10 @@ from linguatr.engine import Content,Student
 from linguatr.controller import Controller
 
 def main():
+    if len(sys.argv)==3 and sys.argv[1]=='--rc1-profile-test':
+        from linguatr.continuity import verify
+        verify(Path(sys.argv[2]))
+        return 0
     smoke='--smoke-test' in sys.argv
     if sys.platform.startswith('linux') and (smoke or not any(
             p.is_file() for p in (Path('/usr/share/pipewire/client.conf'), Path('/etc/pipewire/client.conf'),

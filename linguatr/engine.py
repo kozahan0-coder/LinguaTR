@@ -9,6 +9,8 @@ from pathlib import Path
 from contextlib import closing
 
 LEVELS=('A0','A1','A2','B1','B2')
+MAX_LEGACY_BYTES=8_000_000
+MAX_LEGACY_DB_BYTES=512*1024*1024
 
 def normalize(text):
     text=unicodedata.normalize('NFKC',str(text)).casefold().replace('’',"'")
@@ -72,21 +74,43 @@ class Student:
     def done(self,category,item):return self.db.execute('SELECT 1 FROM attempts WHERE category=? AND item=? LIMIT 1',(category,item)).fetchone() is not None
     def lesson_passed(self,item):return self.db.execute("SELECT 1 FROM attempts WHERE category='lesson' AND item=? AND score=total AND total>0 UNION SELECT 1 FROM legacy_lessons WHERE item=? AND passed=1 LIMIT 1",(item,item)).fetchone() is not None
     def stats(self):return dict(self.db.execute('SELECT category,count(DISTINCT item) FROM attempts GROUP BY category').fetchall())
-    def import_legacy(self,path):
-        """Archive exact RC7 state; no unverified mapping or modification of original."""
+    def _read_legacy(self,path):
+        """Read one bounded RC7 snapshot before making any student DB changes."""
         path=Path(path)
-        if path.suffix in ('.sqlite3','.db','.sqlite'):
-            with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as c:
-                row=c.execute('SELECT payload,sha FROM snapshots ORDER BY id DESC LIMIT 1').fetchone()
+        if path.suffix.lower() in ('.sqlite3','.db','.sqlite'):
+            path=path.resolve(strict=True)
+            if not path.is_file() or path.stat().st_size>MAX_LEGACY_DB_BYTES:
+                raise ValueError('Snapshot database too large or invalid')
+            with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=5)) as c:
+                c.execute('PRAGMA trusted_schema=OFF')
+                c.setlimit(sqlite3.SQLITE_LIMIT_LENGTH,MAX_LEGACY_BYTES+1024)
+                c.execute('BEGIN')
+                if c.execute('PRAGMA page_count').fetchone()[0]*c.execute('PRAGMA page_size').fetchone()[0]>MAX_LEGACY_DB_BYTES:
+                    raise ValueError('Snapshot database too large')
+                try:
+                    row=c.execute("""SELECT CASE WHEN typeof(payload) IN ('blob','text')
+                                      AND length(CAST(payload AS BLOB))<=?
+                                      THEN CAST(payload AS BLOB) END, sha
+                                      FROM snapshots ORDER BY id DESC LIMIT 1""",(MAX_LEGACY_BYTES,)).fetchone()
+                except sqlite3.DataError as exc:
+                    raise ValueError('Snapshot too large') from exc
             if not row:raise ValueError('No snapshot')
-            raw=row[0] if isinstance(row[0],bytes) else row[0].encode()
+            raw=row[0]
+            if not isinstance(raw,bytes):raise ValueError('Snapshot too large or invalid')
             if hashlib.sha256(raw).hexdigest()!=row[1]:raise ValueError('Snapshot checksum mismatch')
-        else:raw=path.read_bytes()
-        if len(raw)>8_000_000:raise ValueError('Snapshot too large')
+        else:
+            with path.open('rb') as stream:
+                raw=stream.read(MAX_LEGACY_BYTES+1)
+        if len(raw)>MAX_LEGACY_BYTES:raise ValueError('Snapshot too large')
         data=json.loads(raw)
         if not isinstance(data,dict) or data.get('schemaVersion')!='4.9' or not isinstance(data.get('completedLessons'),list) or not isinstance(data.get('adaptive510'),dict):raise ValueError('Invalid RC7 snapshot')
-        sha=hashlib.sha256(raw).hexdigest()
-        with self.db:self.db.execute('INSERT OR IGNORE INTO legacy VALUES(?,?,?)',(sha,dt.datetime.now(dt.timezone.utc).isoformat(),raw.decode('utf-8-sig')))
+        return hashlib.sha256(raw).hexdigest(),raw.decode('utf-8-sig'),data
+    def _archive_legacy(self,sha,raw):
+        self.db.execute('INSERT OR IGNORE INTO legacy VALUES(?,?,?)',(sha,dt.datetime.now(dt.timezone.utc).isoformat(),raw))
+    def import_legacy(self,path):
+        """Archive exact RC7 state; no unverified mapping or modification of original."""
+        sha,raw,_=self._read_legacy(path)
+        with self.db:self._archive_legacy(sha,raw)
         return sha
     def backup(self,destination):
         from .backup import write_backup

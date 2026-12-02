@@ -4,7 +4,7 @@ Bunlar önerilen geliştirme ve kabul aşamalarıdır. RC1 ve RC2 çalışmalar�
 
 ## 9.0 RC1 · Aynı kaynaktan güvenilir kurucu ve veri sürekliliği
 
-**Durum (2 Aralık):** Aday üretimi ve ortak kurucu testi kodlandı. Çalışmanın gerçek sonuçları, SHA ve artifact doğrulanana kadar ilk iki satır açık. Ardından ilerleme ve girdi sınırları işine geç.
+**Durum (2 Aralık):** İlk iki satır 84e79cd adayında [kanıtlandı](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46797241716). İlerleme ve girdi sınırları kodlandı; yeni SHA için kaynak ve kurulu aday kabulü bekleniyor. Eski kaynak fixture ile profil geçişi gerçek eski GUI/kurucu yükseltmesiyle aynı değildir.
 
 **Amaç ve öncelik.** P0. Bir Git commit’i, iki bağımsız kurucu, bir tam kaynak arşivi ve tekrarlanabilir kabul kaydı elde et. Adayı kullanıcıya ulaştırmadan önce eski öğrencinin ilerlemesini koruduğunu göster.
 

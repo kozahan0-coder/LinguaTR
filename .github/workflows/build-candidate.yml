@@ -7,7 +7,16 @@ on:
       - '.github/workflows/build-candidate.yml'
       - '.github/workflows/kurucular.yml'
       - 'tools/candidate_manifest.py'
-      - 'tests/test_candidate_manifest.py'
+      - 'tests/**'
+      - 'linguatr/**'
+      - 'main.py'
+      - 'tools/**'
+      - 'packaging/**'
+      - 'qml/**'
+      - 'content/**'
+      - 'audio/**'
+      - 'native/**'
+      - 'requirements*.txt'
 permissions:
   contents: read
 jobs:

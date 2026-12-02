@@ -2,28 +2,33 @@
 import json
 from .engine import LEVELS
 
-def migrate(student,content,path):
-    sha=student.import_legacy(path)
-    payload=json.loads(student.db.execute('SELECT payload FROM legacy WHERE sha=?',(sha,)).fetchone()[0]); course=payload.get('course7',{})
+def _migrate(student,content,sha,payload):
+    course=payload.get('course7',{})
     if not isinstance(course,dict): course={}
     ids={r[0] for r in content.db.execute("SELECT id FROM records WHERE category='lesson'")}
-    with student.db:
-        student.db.execute('CREATE TABLE IF NOT EXISTS legacy_lessons(item TEXT PRIMARY KEY, passed INTEGER NOT NULL, payload TEXT NOT NULL)')
-        student.db.execute('CREATE TABLE IF NOT EXISTS migrations(sha TEXT PRIMARY KEY, report TEXT NOT NULL)')
-        old=student.db.execute('SELECT report FROM migrations WHERE sha=?',(sha,)).fetchone()
-        if old: return json.loads(old[0])
-        count=passed=0
-        for key,value in course.items():
-            if key not in ids or not isinstance(value,dict): continue
-            ok=value.get('passed') is True and any(type(value.get(k)) is int and 0<=value[k]<=4 for k in ('first','latest'))
-            student.db.execute('INSERT INTO legacy_lessons VALUES(?,?,?) ON CONFLICT(item) DO UPDATE SET passed=max(passed,excluded.passed)',(key,int(ok),json.dumps(value,ensure_ascii=False)))
-            count+=1; passed+=int(ok)
-        adaptive=payload['adaptive510']; level=adaptive.get('level'); minutes=adaptive.get('minutes')
-        for key,val,valid in [('level',level,level in LEVELS),('minutes',minutes,minutes in (20,30,45,60))]:
-            if valid: student.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(key,json.dumps(val)))
-        report={'matched':count,'passed':passed,'unmatched':len(course)-count,'archived':True}
-        student.db.execute('INSERT INTO migrations VALUES(?,?)',(sha,json.dumps(report)))
+    student.db.execute('CREATE TABLE IF NOT EXISTS legacy_lessons(item TEXT PRIMARY KEY, passed INTEGER NOT NULL, payload TEXT NOT NULL)')
+    student.db.execute('CREATE TABLE IF NOT EXISTS migrations(sha TEXT PRIMARY KEY, report TEXT NOT NULL)')
+    old=student.db.execute('SELECT report FROM migrations WHERE sha=?',(sha,)).fetchone()
+    if old: return json.loads(old[0])
+    count=passed=0
+    for key,value in course.items():
+        if key not in ids or not isinstance(value,dict): continue
+        ok=value.get('passed') is True and any(type(value.get(k)) is int and 0<=value[k]<=4 for k in ('first','latest'))
+        student.db.execute('INSERT INTO legacy_lessons VALUES(?,?,?) ON CONFLICT(item) DO UPDATE SET passed=max(passed,excluded.passed)',(key,int(ok),json.dumps(value,ensure_ascii=False)))
+        count+=1; passed+=int(ok)
+    adaptive=payload['adaptive510']; level=adaptive.get('level'); minutes=adaptive.get('minutes')
+    for key,val,valid in [('level',level,level in LEVELS),('minutes',minutes,minutes in (20,30,45,60))]:
+        if valid: student.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(key,json.dumps(val)))
+    report={'matched':count,'passed':passed,'unmatched':len(course)-count,'archived':True}
+    student.db.execute('INSERT INTO migrations VALUES(?,?)',(sha,json.dumps(report)))
     return report
+
+
+def migrate(student,content,path):
+    sha,raw,payload=student._read_legacy(path)
+    with student.db:
+        student._archive_legacy(sha,raw)
+        return _migrate(student,content,sha,payload)
 
 
 def migrate_extended(student,content,path):
@@ -33,8 +38,7 @@ def migrate_extended(student,content,path):
     each item is imported at most once across snapshots. Full originals remain archived.
     """
     import datetime as dt
-    report=migrate(student,content,path);sha=student.import_legacy(path)
-    payload=json.loads(student.db.execute('SELECT payload FROM legacy WHERE sha=?',(sha,)).fetchone()[0])
+    sha,raw,payload=student._read_legacy(path)
     def mapping(v):return v if isinstance(v,dict) else {}
     def ids(category):return {r[0] for r in content.db.execute('SELECT id FROM records WHERE category=?',(category,))}
     def date_from_ms(value):
@@ -43,6 +47,8 @@ def migrate_extended(student,content,path):
         except (ValueError,OverflowError,OSError):return None
     stats={'reviews':0,'activities':0,'drafts':0,'unmatched_extended':0,'skipped_existing':0}
     with student.db:
+        student._archive_legacy(sha,raw)
+        report=_migrate(student,content,sha,payload)
         student.db.execute('CREATE TABLE IF NOT EXISTS legacy_imported_items(category TEXT,item TEXT,PRIMARY KEY(category,item))')
         vocab=ids('vocab')
         for key,r in mapping(payload.get('srs')).items():

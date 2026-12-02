@@ -18,7 +18,9 @@ Durum satırdaki kapsam içindir. Ayrıntılı ortam ve kanıtlar [TEST_REPORT.m
 | Ubuntu AMD profili ve CPU geri dönüşü | Kısmen tamamlandı | Profil eşikleri yazılım testinde. Fiziksel Radeon’da hızlanma ve sürücü uyumu ölçülmedi. |
 | Windows GPU envanteri | Henüz geliştirilmedi | GPU sorgusu Linux DRM dizinine dayanıyor. Windows RAM sorgusu ayrı uygulanmış. |
 | Kesilmiş model indirmesini kaldığı bayttan sürdürme | Henüz geliştirilmedi | Yeniden deneme mevcut dosyayı doğrular veya baştan indirir. |
-| Büyük eski JSON dosyasında okuma öncesi boyut koruması | Hatalı | Student.import_legacy önce dosyayı belleğe alır, sonra 8.000.000 bayt sınırına bakar. Kaynak incelemesi; bellek tükenmesi testi yapılmadı. |
+| Büyük eski JSON/SQLite dosyasında okuma öncesi boyut koruması | Uygulandı; yeni CI bekliyor | JSON sınırlı okuma, SQLite uzunluk ve mantıksal sayfa sınırı, tek işlemde aktarım. |
 | Yayımlanan bağımsız DEB ve EXE | Tamamlandı ve doğrulandı | Hash, kurulum, kurulu Qt ve kaldırma gerçek hedef işletim sistemlerinde geçti. Windows testi Server 2022. |
-| Güncel kaynaktan iki kurucuyu birlikte üreten CI | Uygulandı; kabul bekliyor | build-candidate.yml aynı SHA’dan DEB, EXE, tam kaynak ZIP, SOURCE_SHA ve SHA256SUMS üretir; ortak kabul işleri aynı artifact’i doğrular. Gerçek koşu kanıtı gerekli. |
+| Güncel kaynaktan iki kurucuyu birlikte üreten CI | Önceki adayda doğrulandı | 46797241716; iki kurucu kendi OS üzerinde Qt ve kaldırma geçti. Yeni veri değişiklikleri için yeniden kabul gerekli. |
 | Final kabulü | Kısmen tamamlandı | Windows kullanıcı masaüstü, saha donanımı, öğretim kalitesi ve güncel commit’ten kurucu üretimi açık. |
+
+Yeni adayda eski kaynak koduyla üretilmiş anonim profilin kurulu uygulamayla okunması, yedek/geri yükleme ve geri alma kontrolü bekleniyor. Gerçek eski kurucudan UI üzerinden oluşturulan profil henüz sınanmadı.

@@ -16,3 +16,7 @@ Eski doğrulama sınırlarını güncel durumla karıştırmamak için [Preview 
 ## RC1 aday altyapısı (2 Aralık)
 
 Aynı kaynak SHA’sı için aday üretimi, tam ZIP bütünlüğü, manifest doğrulama ve ortak kurucu testleri eklendi. Yayımlanmış beta dosyaları ve uygulama kodu değiştirilmedi. CI sonucu beklemede.
+
+## RC1 veri sürekliliği
+
+Önceki aday iki platformda kabul edildi. RC7 JSON/SQLite sınırlı okuma ve tek işlemde aktarım, disk tabanlı geri yükleme, WAL boyutu ve aynı dosya koruması eklendi. Kurulu adayın eski kaynak fixture ile profil uyumu sınanacak. Yeni sürüm yayımlanmadı.

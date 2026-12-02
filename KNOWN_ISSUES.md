@@ -2,8 +2,8 @@
 
 | Öncelik | Bulgu ve etkisi | Kaynak ve doğrulama yolu |
 |---|---|---|
-| P0 | Etiketli kurucular eski baytlar. Aday üretim/kurulum akışı eklendi ancak güncel SHA için gerçek kabul kaydı bekliyor. | desktop.yml, kurucular.yml, tools/build_*.py. Aynı aday SHA’dan iki kurucu üret ve indirilen adayları kur. |
-| P1 | RC7 JSON boyut sınırı okumadan sonra kontrol ediliyor; büyük girdide gereksiz bellek tüketilebilir. SQLite snapshot yükü için de okuma sınırını incele. | engine.Student.import_legacy. Boyutu sınırlı okuyup işlem öncesi reddet; geçerli eski aktarım ve yinelenme testlerini koru. Kod gözlemi, ölçülmüş bir saldırı veya veri kaybı yok. |
+| P0 | Önceki adayın kurucuları kabul edildi (46797241716); yeni veri sürekliliği değişikliği için tekrar paket kabulü gerekli. | desktop.yml, kurucular.yml, tools/build_*.py. Aynı aday SHA’dan iki kurucu üret ve indirilen adayları kur. |
+| P1 | RC7 JSON ve SQLite snapshot okuma sınırları eklendi, yedek hazırlama diske taşındı; yeni kabul bekliyor. Gerçek eski kurucuyla UI yükseltmesi açık. | engine.Student.import_legacy. Boyutu sınırlı okuyup işlem öncesi reddet; geçerli eski aktarım ve yinelenme testlerini koru. Kod gözlemi, ölçülmüş bir saldırı veya veri kaybı yok. |
 | P1 | Küçük model bazen istenmeyen dilde veya yanlış gerekçeyle geri bildirim veriyor. Öğrenciye yanlış açıklama gösterebilir. | tutor.py, ai_assessment.py, docs/MOTOR_DOGRULAMA.md. A0–B2 sabit örneklerini bağımsız öğretmenle karşılaştır. |
 | P1 | Windows ses/AI zinciri ve gerçek aygıtlar kabul kapsamı dışında. Windows GPU listesi Linux DRM üzerinden dolmaz. | hardware.py, speech.py, controller.py. CPU çıkarımı, izin reddi, tak-çıkar ve gerçek AMD ölçümü ayrı sonuçlar gerektirir. |
 | P2 | İndirmenin bayt düzeyinde devamı yok. Uygulamanın zorla kapatılması geçici .part bırakabilir. Bozuk mevcut model otomatik değiştirilmez. | downloads.install_model; iptal, ağ kesintisi, düşük disk ve yeniden başlatma senaryoları. Doğru hash olmadan etkinleştirme yapma. |
