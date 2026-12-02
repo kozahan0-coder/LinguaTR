@@ -103,14 +103,14 @@ jobs:
           retention-days: 30
           overwrite: true
   acceptance:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/rc2-motor-acceptance'
     needs: build
     uses: ./.github/workflows/kurucular.yml
     with:
       candidate: candidate-${{ github.sha }}
       expected_sha: ${{ github.sha }}
   upgrade:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/rc2-motor-acceptance'
     needs: build
     uses: ./.github/workflows/kurucular.yml
     with:

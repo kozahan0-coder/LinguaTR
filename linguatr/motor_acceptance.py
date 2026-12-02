@@ -83,6 +83,9 @@ def exercise(app,b):
     assert 'hazır' in b.message and b.ai_text.strip(),b.message
     print('Real Qwen response:',b.ai_text.strip()[:300],flush=True)
     print(f'CPU teacher elapsed {time.monotonic()-start:.2f}s',flush=True)
+    assert b.ai_metrics['ok'] and b.ai_metrics['usedLayers']==0 and b.ai_metrics['firstOutput']>=0
+    print('Teacher timing metrics:',json.dumps(b.ai_metrics),flush=True)
+    print('Hardware inventory:',json.dumps(b.hardware,ensure_ascii=True),flush=True)
     assert b.ai_args[b.ai_args.index('-ngl')+1]=='0'
     sentence='I will meet you at the train station at nine.'
     b.speakText(sentence,False)

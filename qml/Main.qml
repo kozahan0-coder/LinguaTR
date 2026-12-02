@@ -120,7 +120,8 @@ ApplicationWindow {
                         Muted { text: "SHA-256 yalnızca dosya bütünlüğünü kanıtlar. Kaynağın güvenilirliğini kontrol et; motor kurulum sırasında çalıştırılmaz." }
                         Body { text: "Donanım · " + vm.hardware.platform + " · " + vm.hardware.threads + " mantıksal işlemci · " + (vm.hardware.ram/1073741824).toFixed(1) + " GiB RAM · " + (vm.hardware.disk/1073741824).toFixed(1) + " GiB boş disk" }
                         Repeater { model: vm.view === "models" ? vm.hardware.gpus : []; delegate: Body { required property var modelData; text: modelData.vendor + " · " + modelData.device + " · " + (modelData.vram/1073741824).toFixed(1) + " GiB VRAM (0 = bilinmiyor)" } }
-                        Body { text: "Önerilen model: Qwen " + vm.hardware.recommendedModel + "B. GPU katmanı 0 = CPU. GPU desteği motor derlemesine bağlıdır." }
+                        Body { text: "Önerilen model: Qwen " + vm.hardware.recommendedModel + "B. GPU katmanı 0 = CPU. Vulkan yükleyici: " + (vm.hardware.vulkanLoader ? "var" : "yok") + ". Bu, GPU uyumluluğunun kanıtı değildir." }
+                        Muted { visible: vm.aiMetrics && vm.aiMetrics.seconds !== undefined; text: visible ? ("Son istek: " + vm.aiMetrics.seconds + " sn · ilk çıktı " + (vm.aiMetrics.firstOutput < 0 ? "yok" : vm.aiMetrics.firstOutput + " sn") + " · istenen/son GPU katmanı " + vm.aiMetrics.requestedLayers + "/" + vm.aiMetrics.usedLayers + (vm.aiMetrics.fallback ? " · CPU tekrar" : "") + (vm.aiMetrics.ok ? "" : " · başarısız")) : "" }
                         RowLayout { Layout.fillWidth: true
                             Label { text: "İş parçacığı" } SpinBox { id: threads; from: 1; to: 128; value: vm.aiThreads }
                             Label { text: "Bağlam" } ComboBox { id: ctx; model: [2048,4096,8192]; currentIndex: [2048,4096,8192].indexOf(vm.aiContext) }

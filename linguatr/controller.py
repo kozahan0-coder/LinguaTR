@@ -4,6 +4,7 @@ import uuid
 import os
 import sys
 import codecs
+import time
 import json
 import random
 import wave
@@ -19,7 +20,7 @@ from .roleplay import RoleSession
 from .models import discover, configure
 from .downloads import install_model, CATALOG
 from .installers import install_engine, audio_inventory
-from .hardware import inventory, apply_cli, cli_settings
+from .hardware import inventory, apply_cli, cli_settings, retry_on_cpu
 import threading
 import queue
 from .ai_assessment import build_request, answer_for, fingerprint, save_result, get_reviews, study_ready
@@ -37,7 +38,7 @@ class Controller(QObject):
         self.tutor_note=""
         self.guides=json.loads((content.path.parent/'level_guides.json').read_text(encoding='utf-8'))
         self.placement=None;self.plan=[];self.minutes=student.setting("minutes",30);self.minutes=self.minutes if self.minutes in (20,30,45,60) else 30;self.refreshPlan()
-        self.ai_invocation=None;self.speech_invocation=None;self.ai=QProcess(self);self.ai.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels);self.ai.readyReadStandardOutput.connect(self._ai_output);self.ai.readyReadStandardError.connect(self._ai_error_output);self.ai.finished.connect(self._ai_finished);self.ai.errorOccurred.connect(self._ai_error);self.ai_timer=QTimer(self);self.ai_timer.setSingleShot(True);self.ai_timer.timeout.connect(self._ai_timeout);self.ai_text='';self.ai_err='';self.ai_busy=False;self.ai_cancelled=False;self.ai_exam=None;self.last_exam=None
+        self.ai_metrics={};self.ai_first_output=None;self.ai_started_at=0.0;self.ai_invocation=None;self.speech_invocation=None;self.ai=QProcess(self);self.ai.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels);self.ai.readyReadStandardOutput.connect(self._ai_output);self.ai.readyReadStandardError.connect(self._ai_error_output);self.ai.finished.connect(self._ai_finished);self.ai.errorOccurred.connect(self._ai_error);self.ai_timer=QTimer(self);self.ai_timer.setSingleShot(True);self.ai_timer.timeout.connect(self._ai_timeout);self.ai_text='';self.ai_err='';self.ai_busy=False;self.ai_cancelled=False;self.ai_exam=None;self.last_exam=None
         self.recorder=None;self.rec_buffer=None;self.rec_format=None;self.rec_path=None;self.rec_tmp=tempfile.TemporaryDirectory(prefix='linguatr-recording-',ignore_cleanup_errors=True);self.rec_timer=QTimer(self);self.rec_timer.setSingleShot(True);self.rec_timer.timeout.connect(self.stopRecording)
         self.role_session=None;self.memory=ErrorMemory(student);self.model_rows=[];self.hardware=inventory(student.path.parent);self.download_busy=False;self.download_progress="";self.download_queue=queue.Queue(maxsize=32);self.download_cancel=threading.Event();self.download_worker=None;self.download_timer=QTimer(self);self.download_timer.timeout.connect(self._download_poll);self.transcript="";self.speech_busy=False;self.speech_kind="";self.speech_target=None;self.speech_input=b"";self.speech_epoch=0;self.epoch=0
         self.speech=QProcess(self);self.speech.started.connect(self._speech_started);self.speech.finished.connect(self._speech_finished);self.speech.errorOccurred.connect(self._speech_error);self.speech_timer=QTimer(self);self.speech_timer.setSingleShot(True);self.speech_timer.timeout.connect(self.cancelSpeech)
@@ -78,7 +79,7 @@ class Controller(QObject):
                 'guide': self.guides[self.level],
                 'lessonProgress': self.lesson_progress,
                 'examFeedback': exam_feedback(self.student,self.last_exam) if self.view=='exam_result' else [],
-                'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view=='detail' and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
+                'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'aiMetrics':self.ai_metrics,'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view=='detail' and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
     def reset(self):self.audio_mode='';self.role_session=None;self.epoch+=1;self.cancelSpeech();self.transcript="";self.discardRecording();self.player.stop();self.player.setSource(QUrl());self.audio_mode="";self.heard=False;self.record=None;self.quiz=None;self.finished=False;self.feedback='';self.message='';self.revealed=False;self.exam_phase='';self.exam_read=None;self.exam_listen=None
     @Slot(str)
     def navigate(self,view):
@@ -264,8 +265,10 @@ class Controller(QObject):
     def _start_ai(self, exe, args):
         self.ai_decoder=codecs.getincrementaldecoder('utf-8')(errors='replace')
         self.ai_program=exe
+        self.ai_started_at=time.monotonic();self.ai_first_output=None;self.ai_metrics={}
         self.ai_args=self._runtime_args(args)
         self.ai_gpu_retry=self.ai_args[self.ai_args.index('-ngl')+1]!='0'
+        self.ai_requested_layers=int(self.ai_args[self.ai_args.index('-ngl')+1]);self.ai_used_fallback=False;self.ai_timed_out=False
         try:
             if os.name=='nt':
                 self.ai_invocation=NativeInvocation(self.student.path.parent,'ai',exe,self.ai_args)
@@ -299,22 +302,27 @@ class Controller(QObject):
         process.setWorkingDirectory(str(invocation.cwd if invocation else Path(program).resolve().parent))
 
     def _ai_output(self):
-        self.ai_text=(self.ai_text+self.ai_decoder.decode(bytes(self.ai.readAllStandardOutput())))[-30000:];self.changed.emit()
+        chunk=self.ai_decoder.decode(bytes(self.ai.readAllStandardOutput()))
+        if chunk.strip() and self.ai_first_output is None:self.ai_first_output=time.monotonic()-self.ai_started_at
+        self.ai_text=(self.ai_text+chunk)[-30000:];self.changed.emit()
     def _ai_error_output(self):self.ai_err=(self.ai_err+bytes(self.ai.readAllStandardError()).decode('utf-8','replace'))[-4000:]
     def _ai_finished(self,code,status):
         self.ai_timer.stop();self.ai_busy=False;self._ai_output();self._ai_error_output()
         self.ai_text = completion_text(self.ai_text + self.ai_decoder.decode(b'', final=True))
-        if code and self.ai_gpu_retry and not self.ai_cancelled:
-            self.ai_gpu_retry=False
-            self.ai_args[self.ai_args.index('-ngl')+1]='0'
+        failed=code!=0 or status!=QProcess.ExitStatus.NormalExit or not self.ai_text.strip() or self.ai_timed_out
+        retry=retry_on_cpu(self.ai_args,self.ai_gpu_retry,self.ai_cancelled,failed)
+        if retry is not None:
+            self.ai_gpu_retry=False;self.ai_used_fallback=True;self.ai_timed_out=False
+            self.ai_args=retry;self.ai_first_output=None
             self.ai_decoder=codecs.getincrementaldecoder('utf-8')(errors='replace')
             self.ai_text=''; self.ai_err=''; self.ai_busy=True
             self.message='GPU ile çalıştırma başarısız oldu. Aynı istek CPU ile tekrar deneniyor.'
             self.ai.setArguments(self.ai_args);self.ai.start();self.ai_timer.start(180000);self.changed.emit()
             return
         self._release_invocation('ai')
-        self.message='İstek iptal edildi.' if self.ai_cancelled else ('Öğretmen yanıtı hazır; bu bir sınav puanı değildir.' if code==0 else 'Yerel model çalışmadı: '+self.ai_err[-600:])
-        if self.ai_exam and not self.ai_cancelled and code==0:
+        self.ai_metrics={'requestedLayers':self.ai_requested_layers,'usedLayers':int(self.ai_args[self.ai_args.index('-ngl')+1]),'fallback':self.ai_used_fallback,'seconds':round(time.monotonic()-self.ai_started_at,2),'firstOutput':round(self.ai_first_output,2) if self.ai_first_output is not None else -1,'ok':not failed and not self.ai_cancelled}
+        self.message='İstek iptal edildi.' if self.ai_cancelled else ('Yerel model zaman sınırını aştı.' if self.ai_timed_out else ('Öğretmen yanıtı hazır; bu bir sınav puanı değildir.' if not failed else 'Yerel model çalışmadı: '+(self.ai_err[-600:] or 'Boş yanıt veya süreç hatası.')))
+        if self.ai_exam and not self.ai_cancelled and not failed:
             try:save_result(self.student,*self.ai_exam,self.ai_text);self.message='AI çalışma değerlendirmesi kaydedildi; bağımsız eğitmen sonucu değildir.'
             except ValueError as e:self.message=str(e)
         self.ai_exam=None;self.changed.emit()
@@ -323,7 +331,7 @@ class Controller(QObject):
         self._release_invocation('ai');self.ai_exam=None
         self.ai_timer.stop();self.ai_busy=False;self.message='Yerel model başlatılamadı: '+self.ai.errorString();self.changed.emit()
     def _ai_timeout(self):
-        self.ai_cancelled=True;self.ai.kill();self.message='Yerel model zaman sınırını aştı.';self.changed.emit()
+        self.ai_timed_out=True;self.ai.kill();self.message='Yerel model zaman sınırını aştı.';self.changed.emit()
     @Slot()
     def cancelTutor(self):
         if self.ai_busy:self.ai_cancelled=True;self.ai.kill()
@@ -390,7 +398,7 @@ class Controller(QObject):
         from .hardware import amd_profile
         threads, context, layers=amd_profile(self.hardware)
         self.saveRuntime(threads,context,layers)
-        self.message=('AMD Vulkan için '+str(layers)+' katman seçildi. Motor hata verirse istek CPU ile tekrarlanır.'
+        self.message=('AMD Vulkan için '+str(layers)+' katman istendi (deneysel). Motor hata verirse istek bir kez CPU ile tekrarlanır.'
                       if layers else 'Bu cihazda uygun AMD VRAM bilgisi bulunamadı. CPU profili seçildi.')
         self.changed.emit()
 
