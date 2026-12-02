@@ -2,7 +2,7 @@ import sys, os, tempfile
 from linguatr import DISPLAY_VERSION
 from pathlib import Path
 from contextlib import nullcontext
-from PySide6.QtCore import QUrl, QStandardPaths, QLockFile, qInstallMessageHandler, QtMsgType
+from PySide6.QtCore import QUrl, QStandardPaths, QLockFile, qInstallMessageHandler, QtMsgType, QObject
 from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtQml import QQmlApplicationEngine
 from linguatr.engine import Content,Student
@@ -65,6 +65,20 @@ def main():
                     controller.open(controller.ui['rows'][0]['id']);app.processEvents();assert controller.ui['view']=='detail'
                 for view in ('today','practice','profile','models','memory','tutor'):
                     controller.navigate(view);app.processEvents();assert controller.ui['view']==view
+                # Real QML label bindings: instruction must be visible before answering.
+                controller.setLevel('B1');controller.browse('lesson');controller.open('c7-B1-63-1')
+                controller.startQuiz();app.processEvents()
+                label=engine.rootObjects()[0].findChild(QObject,'lessonQuizPrompt')
+                assert label is not None and label.property('visible')
+                assert 'Deny sonrasında -ing' in label.property('text')
+                controller.answer('having been');app.processEvents()
+                assert 'Doğru.' in controller.ui['feedback']
+                assert 'waste fiilini' in label.property('text')
+                controller.answer('to waste');app.processEvents()
+                feedback_label=engine.rootObjects()[0].findChild(QObject,'lessonQuizFeedback')
+                assert feedback_label is not None and feedback_label.property('visible')
+                assert 'Senin cümlen: We avoid to waste food.' in feedback_label.property('text')
+                assert 'Avoid sonrasında -ing' in feedback_label.property('text')
                 invalid=[w for w in warnings if ('Main.qml:' in w or 'qrc:/' in w) and any(t in w for t in ('ReferenceError','TypeError','Binding loop','Unable to assign','Cannot assign','is not a function'))]
                 if invalid:
                     print('QML runtime binding failures: '+repr(invalid),file=sys.stderr);return 3

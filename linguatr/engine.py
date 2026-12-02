@@ -128,22 +128,38 @@ class Quiz:
     def answer(self,text):
         if self.finished:raise ValueError('Quiz finished')
         q=self.current;ok=correct(text,q['answers']);self.results.append(ok);self.index+=1
-        return ok,q['answers'],q.get('why','')
+        why=q.get('why','')
+        if 'reviewed_parts' in q:
+            before,after=q['reviewed_parts']
+            why='Senin cümlen: '+before+str(text).strip()[:200]+after+'\n'+why
+            if not ok:
+                why+='\nBu kontrolde hedeflenen anlam veya yapı karşılanmadı; başka bağlamlarda geçerli İngilizce ifadeler olabilir.'
+        return ok,q['answers'],why
 
 def lesson_questions(record):
     questions = []
-    for example in record['examples'][-2:]:
+    from .advanced_checks import CHECKS
+    for number,example in enumerate(record['examples'][-2:],1):
         before = example.get('before', '')
         after = example.get('after', '')
         target = example['answer']
         gap = before + '___' + after
         meaning = example.get('tr', '').strip()
         prompt = f'{meaning}\n{gap}' if meaning else gap
-        questions.append({
+        question={
             'prompt': prompt,
             'answers': [target],
             'why': 'Örnek cümle: ' + before + target + after,
-        })
+        }
+        review=CHECKS.get(f"{record.get('id','')}:{number}") if record.get('level') in ('B1','B2') else None
+        if review:
+            if [before,target,after,example.get('tr','')]!=review['source']:
+                raise ValueError('Ders kontrolü değişti; incelenmiş cevap kararını yeniden doğrulayın.')
+            question['prompt']=f"{meaning}\n{review['instruction']}\n{gap}"
+            question['answers']+=review['alternatives']
+            question['why']+='\n'+review['explanation']
+            question['reviewed_parts']=(before,after)
+        questions.append(question)
     return questions
 
 def options_question(q):

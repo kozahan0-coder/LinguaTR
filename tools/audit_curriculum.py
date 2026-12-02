@@ -100,6 +100,21 @@ def main():
     args.output.mkdir(parents=True,exist_ok=True)
     for name,data in [('audit',report),*packets.items()]:
         (args.output/(name+'.json')).write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
+    # Export every advanced check, separate blind prompt and original key;
+    # small artifact for human/assistant review without the 768 MB installer bundle.
+    c=Content(ROOT/'content/curriculum.sqlite3')
+    try:
+        advanced=[]
+        for rid,raw in c.db.execute("SELECT id,payload FROM records WHERE category='lesson' AND level IN ('B1','B2') ORDER BY level,seq"):
+            r=json.loads(raw)
+            for number,e in enumerate(r['examples'][-2:],1):
+                advanced.append({'id':rid,'check':number,'level':r['level'],'group':r.get('group',''),
+                                 'title':r.get('title',''),'rule':r.get('rule',''),
+                                 'before':e.get('before',''),'after':e.get('after',''),'tr':e.get('tr',''),
+                                 'key':e['answer'],'known_wrong':e.get('wrong','')})
+        assert len(advanced)==1054
+        (args.output/'advanced-checks.json').write_text(json.dumps(advanced,ensure_ascii=False,indent=2),encoding='utf-8')
+    finally:c.close()
     print(json.dumps({k:v for k,v in report.items() if k!='findings'},ensure_ascii=True))
     assert report['records']==37160 and report['exam_forms']==30
     assert report['missing_audio_files']==0

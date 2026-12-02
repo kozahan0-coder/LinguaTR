@@ -7,6 +7,7 @@ from linguatr.engine import Content
 from linguatr.lesson_support import study_support
 from linguatr.practice import practice_questions
 from linguatr.unit_practice import UNIT_PRACTICE
+from linguatr.advanced_checks import CHECKS
 
 
 class CurriculumPracticeTests(unittest.TestCase):
@@ -29,10 +30,11 @@ class CurriculumPracticeTests(unittest.TestCase):
                 self.assertEqual(study_support(lesson), [], lesson['id'])
             questions = practice_questions('lesson', lesson)
             self.assertEqual(len(questions), 2)
-            for question, example in zip(questions, lesson['examples'][-2:]):
+            for number, (question, example) in enumerate(zip(questions, lesson['examples'][-2:]),1):
                 self.assertEqual(question['prompt'].splitlines()[0], example['tr'])
                 self.assertIn('___', question['prompt'])
-                self.assertEqual(question['answers'], [example['answer']])
+                review=CHECKS.get(f"{lesson['id']}:{number}")
+                self.assertEqual(question['answers'], [example['answer']]+(review['alternatives'] if review else []))
                 self.assertIn(example['before'] + example['answer'] + example['after'],
                               question['why'])
                 checks += 1
