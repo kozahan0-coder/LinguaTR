@@ -1,0 +1,5 @@
+Using Qt multimedia with FFmpeg version 9.0.1 LGPL version 2.1 or later
+socket(): Operation not permitted
+socket(): Operation not permitted
+PulseAudioService: pa_context_connect() failed
+Qt offscreen smoke passed (not physical GPU/microphone test).

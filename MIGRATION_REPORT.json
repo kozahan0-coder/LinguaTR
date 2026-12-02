@@ -1,0 +1,12 @@
+{
+  "source": "LinguaTR 8.0 RC7",
+  "preserved_record_payloads": 37160,
+  "audio_links": 1231,
+  "distinct_audio_files": 931,
+  "sqlite_integrity": "ok",
+  "tests_passed": 23,
+  "qt_runtime_test": "blocked: PySide6 missing; smoke test not executed",
+  "windows_test": "not run",
+  "legacy_progress": "RC7 course completion IDs mapped; other fields archived",
+  "curriculum_sha256": "b56bbf4e0d9f276e4a788f0fdd5f7be30120d872a4cef208949b81e7d09ba5f9"
+}

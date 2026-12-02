@@ -1,0 +1,66 @@
+import sys, os, tempfile
+from pathlib import Path
+from contextlib import nullcontext
+from PySide6.QtCore import QUrl, QStandardPaths, QLockFile, qInstallMessageHandler, QtMsgType
+from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtQml import QQmlApplicationEngine
+from linguatr.engine import Content,Student
+from linguatr.controller import Controller
+
+def main():
+    smoke='--smoke-test' in sys.argv
+    if sys.platform.startswith('linux') and (smoke or not any(
+            p.is_file() for p in (Path('/usr/share/pipewire/client.conf'), Path('/etc/pipewire/client.conf'),
+                                  Path.home()/'.config/pipewire/client.conf'))):
+        os.environ.setdefault('QT_AUDIO_BACKEND', 'pulseaudio')
+    if smoke:
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        os.environ.setdefault('QT_QUICK_BACKEND','software')
+    app=QApplication([a for a in sys.argv if a!='--smoke-test']);app.setOrganizationName('LinguaTR');app.setApplicationName('LinguaTR9Alpha')
+    root=Path(__file__).resolve().parent
+    # Keep the original app identity, including packaged builds, for migration compatibility.
+    data=Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
+    with tempfile.TemporaryDirectory(prefix='linguatr-smoke-') if smoke else nullcontext() as tmp:
+        if smoke:data=Path(tmp)
+        data.mkdir(parents=True,exist_ok=True)
+        lock=QLockFile(str(data/'instance.lock'))
+        lock.setStaleLockTime(0)
+        if not lock.tryLock(0):
+            if not smoke:QMessageBox.warning(None,'LinguaTR','LinguaTR zaten açık veya öğrenci verisi başka bir işlem tarafından kullanılıyor.')
+            return 2
+        warnings=[]
+        def capture(kind,context,message):
+            if kind in (QtMsgType.QtWarningMsg,QtMsgType.QtCriticalMsg,QtMsgType.QtFatalMsg):
+                warnings.append(message)
+            print(message,file=sys.stderr)
+        if smoke:qInstallMessageHandler(capture)
+        content=Content(root/'content/curriculum.sqlite3');student=Student(data/'student.sqlite3');controller=None
+        try:
+            controller=Controller(content,student,Path(os.environ.get('LINGUATR_AUDIO',str(root/'audio'))))
+            engine=QQmlApplicationEngine();engine.rootContext().setContextProperty('backend',controller);engine.load(QUrl.fromLocalFile(str(root/'qml/Main.qml')))
+            if not engine.rootObjects():return 1
+            if smoke:
+                controller.startPlacement();app.processEvents();assert controller.ui['view']=='placement'
+                controller.navigate('today');controller.nextLesson();app.processEvents();assert controller.ui['view']=='detail'
+                controller.tutorForLesson();app.processEvents()
+                assert controller.ui['view']=='tutor' and controller.ui['tutorNote']
+                controller.nextLesson();controller.startQuiz();app.processEvents();assert controller.ui['view']=='quiz'
+                while not controller.quiz.finished:
+                    controller.answer(controller.quiz.current['answers'][0]);app.processEvents()
+                controller.finish();app.processEvents();assert controller.ui['view']=='list'
+                # A loaded root alone does not imply valid runtime bindings.
+                for category in ('lesson','vocab','pedagogy','question','model','immersion','speaking','exam','context'):
+                    controller.browse(category);app.processEvents();assert controller.ui['rows']
+                    controller.open(controller.ui['rows'][0]['id']);app.processEvents();assert controller.ui['view']=='detail'
+                for view in ('today','practice','profile','models','memory','tutor'):
+                    controller.navigate(view);app.processEvents();assert controller.ui['view']==view
+                invalid=[w for w in warnings if ('Main.qml:' in w or 'qrc:/' in w) and any(t in w for t in ('ReferenceError','TypeError','Binding loop','Unable to assign','Cannot assign','is not a function'))]
+                if invalid:
+                    print('QML runtime binding failures: '+repr(invalid),file=sys.stderr);return 3
+                print('Qt offscreen smoke passed (not physical GPU/microphone test).');return 0
+            return app.exec()
+        finally:
+            if controller:controller.shutdown()
+            student.close();content.close();lock.unlock()
+            if smoke:qInstallMessageHandler(None)
+if __name__=='__main__':sys.exit(main())

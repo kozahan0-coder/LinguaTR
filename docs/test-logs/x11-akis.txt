@@ -1,0 +1,40 @@
+qt.multimedia.ffmpeg: Using Qt multimedia with FFmpeg version 9.0.1 LGPL version 2.1 or later
+socket(): Operation not permitted
+socket(): Operation not permitted
+PulseAudioService: pa_context_connect() failed
+Qt 6.12.0 rendered 1150x780; first lesson opened by mouse.
+Input #0, mp3, from '/workspace/scratch/a028e0e88c4e/LinguaTR/audio/4c81fb565ab0b97fee8e26439d0273df7611777918bf2f3d33bfe6e008358ed6.mp3':
+  Metadata:
+    encoder         : Lavf61.7.103
+  Duration: 00:00:07.54, start: 0.050113, bitrate: 47 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 22050 Hz, mono, fltp, 46 kb/s, start 0.050113
+No audio device detected
+A0 reading 3/3, decoded complete MP3, listening 3/3; speaking missing; no pass.
+Input #0, mp3, from '/workspace/scratch/a028e0e88c4e/LinguaTR/audio/ab7b12950ec5a086793d0834449ee773b59037b080aaf4fad2bcd1303080bd11.mp3':
+  Metadata:
+    encoder         : Lavf61.7.103
+  Duration: 00:00:10.55, start: 0.050113, bitrate: 54 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 22050 Hz, mono, fltp, 54 kb/s, start 0.050113
+No audio device detected
+A1 reading 3/3, decoded complete MP3, listening 3/3; speaking missing; no pass.
+Input #0, mp3, from '/workspace/scratch/a028e0e88c4e/LinguaTR/audio/fa9d7f0635c4816a22282ffc21735ce84d15e01ce8f7a72a85a431780656febd.mp3':
+  Metadata:
+    encoder         : Lavf61.7.103
+  Duration: 00:00:12.94, start: 0.050113, bitrate: 57 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 22050 Hz, mono, fltp, 56 kb/s, start 0.050113
+No audio device detected
+A2 reading 3/3, decoded complete MP3, listening 3/3; speaking missing; no pass.
+Input #0, mp3, from '/workspace/scratch/a028e0e88c4e/LinguaTR/audio/f6c05a7636cbbb41550b98a1263a4232d84d5240e27aca8115ad1a44ab3c9a6d.mp3':
+  Metadata:
+    encoder         : Lavf61.7.103
+  Duration: 00:00:16.88, start: 0.050113, bitrate: 60 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 22050 Hz, mono, fltp, 60 kb/s, start 0.050113
+No audio device detected
+B1 reading 3/3, decoded complete MP3, listening 3/3; speaking missing; no pass.
+Input #0, mp3, from '/workspace/scratch/a028e0e88c4e/LinguaTR/audio/e4163bcb40bc760113011a9c2d6997c32f8df76b93ea6fa1fb80ac63e437727b.mp3':
+  Metadata:
+    encoder         : Lavf61.7.103
+  Duration: 00:00:23.80, start: 0.050113, bitrate: 65 kb/s
+  Stream #0:0: Audio: mp3 (mp3float), 22050 Hz, mono, fltp, 65 kb/s, start 0.050113
+No audio device detected
+B2 reading 3/3, decoded complete MP3, listening 3/3; speaking missing; no pass.

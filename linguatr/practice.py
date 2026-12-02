@@ -1,0 +1,32 @@
+"""Compile objective practice tasks without Qt or access to student data."""
+import random
+from .engine import lesson_questions, options_question
+
+
+def requires_audio(category, record, phase=''):
+    return (category == 'exam' and phase == 'listening' or
+            category == 'immersion' and record.get('kind') != 'reading' or
+            category == 'context' and record.get('kind') in ('dinleme', 'dictation'))
+
+
+def practice_questions(category, record, phase=''):
+    if category == 'lesson':
+        return lesson_questions(record)
+    if category == 'immersion':
+        return [options_question(q) for q in record['questions']]
+    if category == 'exam':
+        if phase not in ('reading','listening'):
+            raise ValueError('Geçersiz sınav bölümü')
+        return [options_question(q) for q in record['r' if phase == 'reading' else 'l']]
+    if category == 'placement' or (category == 'context' and record.get('options')):
+        return [options_question(record)]
+    if category == 'context' and record.get('correct') is not None:
+        return [{'prompt':record.get('prompt',''), 'answers':record.get('accept') or [record['correct']], 'why':record.get('why','')}]
+    if record.get('answers'):
+        prompt=record.get('prompt',''); choices=list(record.get('choices',[])); random.shuffle(choices)
+        if record.get('kind')=='order' and not prompt:
+            words=record['answers'][0].split(); random.shuffle(words); prompt=' / '.join(words)
+        # Keep the task instruction on the answer screen (especially full-sentence tasks).
+        prompt='\n'.join(filter(None,[record.get('task',''),prompt]))
+        return [{'prompt':prompt, 'answers':record['answers'], 'options':choices,'why':record.get('why','')}]
+    raise ValueError('Bu etkinlikte nesnel alıştırma bulunmuyor.')

@@ -1,0 +1,1 @@
+NSIS verified 3376 extracted files byte-for-byte against build staging. Includes 931 MP3s.

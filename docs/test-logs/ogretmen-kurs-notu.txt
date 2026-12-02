@@ -1,0 +1,13 @@
+Kurs notu: A0 · I am
+Türkçede öğrenciyim kelimesinde -im bulunur. İngilizcede I am a student üç ayrı parçadır. I ile am kullanılır.
+I am a student.
+Ben öğrenciyim.
+Model: Öğrenci, İngilizce'de "I am a student" ifadesinde "am" kelimesinin neden kullanılacağına dair bir açıklama yapmak istiyor. İngilizce'de "I am" ifadesi, "ben" kelimesinin durumunu gösterir. Bu durumda "I am a student" ifadesinde "am" kelimesi, "ben" kelimesinin durumunu gösterir. İşte bir örnek:
+
+İngilizce: I am a student.
+Türkçe: Ben bir öğrenciyim.
+
+İşte bir alıştırma:
+
+İngilizce: I am a teacher.
+Türkçe: Ben bir... (burada boşluk bırakın ve Türkçe karşılığı yazın)

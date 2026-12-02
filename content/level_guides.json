@@ -1,0 +1,32 @@
+{
+  "A0": {
+    "goal": "Adını söyle, bir kişiyi tanıt ve kısa bir selamlaşmaya uygun yanıt ver.",
+    "worked": "I am Ece. This is Sam. → Kendini tanıtırken I am, birini gösterirken This is kullan.",
+    "task": "Yeni bir sınıf arkadaşınla tanış. Adını söyle, onu selamla ve adını sor.",
+    "check": "I am ile kendi adını söyledin mi? What is your name? sorusunu karşı tarafa yönelttin mi?"
+  },
+  "A1": {
+    "goal": "Günlük bir planın saatini, yerini ve kimin ne yaptığını açıkça belirt.",
+    "worked": "I start at nine. My sister starts at ten. → Özne she/he/it olduğunda geniş zamanda fiile -s gelir.",
+    "task": "Bir arkadaşına yarınki buluşmanın yerini ve saatini yaz. Ardından onun hafta içi rutinini sor.",
+    "check": "Saat için at kullandın mı? Does ile başlayan soruda ana fiili yalın bıraktın mı?"
+  },
+  "A2": {
+    "goal": "Geçmişte olan kısa bir olayı sırala ve değişen bir planı gerekçesiyle anlat.",
+    "worked": "I was waiting for the bus when it started to rain. → Sürmekte olan eylem was waiting, araya giren olay started.",
+    "task": "Bir randevuya neden geç kaldığını üç cümleyle açıkla. Yeni bir buluşma saati öner.",
+    "check": "Dinleyen kişi önce ne olduğunu çıkarabilir mi? Önerdiğin yeni saat açık mı?"
+  },
+  "B1": {
+    "goal": "Bir sorunu anlat, iki seçeneği karşılaştır ve kararını gerekçelendir.",
+    "worked": "Although the train costs more, I would take it because the last bus leaves too early. → Ödünleme, seçim ve gerekçe aynı kararı destekliyor.",
+    "task": "Bir ziyaretçiye iki ulaşım seçeneği sun. Birinin dezavantajını kabul et ve kendi tercihini somut bir nedenle savun.",
+    "check": "İki seçeneğe de değindin mi? Because ile verdiğin neden, yaptığın seçimi gerçekten destekliyor mu?"
+  },
+  "B2": {
+    "goal": "Bir iddianın dayandığı kanıtı değerlendir, bir sınırlama göster ve koşullu öneri geliştir.",
+    "worked": "Sales rose during the trial, but a seasonal effect cannot be ruled out. A second trial would help distinguish the two explanations. → Gözlem, alternatif açıklama ve öneri ayrı cümle işlevleridir.",
+    "task": "Bir kütüphanede hafta sonu saatleri uzatılınca ziyaret sayısı arttı. Bir olası açıklama daha ver ve karar için hangi karşılaştırmanın gerekli olduğunu yaz.",
+    "check": "Gözlem ile nedensellik iddiasını ayırdın mı? Karşı görüşe yanıt veren ölçülebilir bir önerin var mı?"
+  }
+}
