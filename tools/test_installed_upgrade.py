@@ -70,8 +70,13 @@ def windows_handle(pid):
 
 
 def linux_handle():
-    result=subprocess.run(['xdotool','search','--onlyvisible','--name','^LinguaTR'],capture_output=True,text=True)
-    return result.stdout.strip().splitlines()[0] if result.returncode==0 and result.stdout.strip() else None
+    # EWMH lists managed client windows, not transient/unmapped X11 children.
+    result=subprocess.run(['wmctrl','-l'],capture_output=True,text=True,check=True,timeout=5)
+    for line in result.stdout.splitlines():
+        fields=line.split(maxsplit=3)
+        if len(fields)==4 and fields[3].startswith('LinguaTR'):
+            return fields[0]
+    return None
 
 
 def launch(profile,command):
@@ -95,8 +100,9 @@ def launch(profile,command):
             if not ctypes.windll.user32.PostMessageW(hwnd,0x0010,0,0):
                 raise RuntimeError('WM_CLOSE failed')
         else:
-            subprocess.run(['xdotool','windowactivate','--sync',hwnd],check=True,timeout=10)
-            subprocess.run(['xdotool','key','alt+F4'],check=True,timeout=10)
+            # Send a normal EWMH close request to the exact managed window.
+            # Unlike Alt+F4 this does not depend on focus or key timing.
+            subprocess.run(['wmctrl','-ic',hwnd],check=True,timeout=10)
         assert proc.wait(timeout=45)==0
         assert not (profile/'instance.lock').exists(), 'Profile lock not released'
         print('Normal window close released the profile lock',flush=True)

@@ -26,6 +26,7 @@ from .ai_assessment import build_request, answer_for, fingerprint, save_result, 
 from .engine import Content, Student, Quiz, LEVELS
 from .practice import requires_audio, practice_questions
 from .backup import restore_backup
+from .native_invocation import NativeInvocation
 
 CATEGORIES={'lesson':'Kurs','vocab':'Kelime','pedagogy':'Soru bankası','question':'Eski soru bankası','model':'Kullanım modelleri','immersion':'Okuma ve dinleme','speaking':'Konuşma','exam':'Seviye değerlendirmesi','context':'Bağlam pratiği','placement':'Başlangıç taraması'}
 class Controller(QObject):
@@ -36,7 +37,7 @@ class Controller(QObject):
         self.tutor_note=""
         self.guides=json.loads((content.path.parent/'level_guides.json').read_text(encoding='utf-8'))
         self.placement=None;self.plan=[];self.minutes=student.setting("minutes",30);self.minutes=self.minutes if self.minutes in (20,30,45,60) else 30;self.refreshPlan()
-        self.ai=QProcess(self);self.ai.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels);self.ai.readyReadStandardOutput.connect(self._ai_output);self.ai.readyReadStandardError.connect(self._ai_error_output);self.ai.finished.connect(self._ai_finished);self.ai.errorOccurred.connect(self._ai_error);self.ai_timer=QTimer(self);self.ai_timer.setSingleShot(True);self.ai_timer.timeout.connect(self._ai_timeout);self.ai_text='';self.ai_err='';self.ai_busy=False;self.ai_cancelled=False;self.ai_exam=None;self.last_exam=None
+        self.ai_invocation=None;self.speech_invocation=None;self.ai=QProcess(self);self.ai.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels);self.ai.readyReadStandardOutput.connect(self._ai_output);self.ai.readyReadStandardError.connect(self._ai_error_output);self.ai.finished.connect(self._ai_finished);self.ai.errorOccurred.connect(self._ai_error);self.ai_timer=QTimer(self);self.ai_timer.setSingleShot(True);self.ai_timer.timeout.connect(self._ai_timeout);self.ai_text='';self.ai_err='';self.ai_busy=False;self.ai_cancelled=False;self.ai_exam=None;self.last_exam=None
         self.recorder=None;self.rec_buffer=None;self.rec_format=None;self.rec_path=None;self.rec_tmp=tempfile.TemporaryDirectory(prefix='linguatr-recording-',ignore_cleanup_errors=True);self.rec_timer=QTimer(self);self.rec_timer.setSingleShot(True);self.rec_timer.timeout.connect(self.stopRecording)
         self.role_session=None;self.memory=ErrorMemory(student);self.model_rows=[];self.hardware=inventory(student.path.parent);self.download_busy=False;self.download_progress="";self.download_queue=queue.Queue(maxsize=32);self.download_cancel=threading.Event();self.download_worker=None;self.download_timer=QTimer(self);self.download_timer.timeout.connect(self._download_poll);self.transcript="";self.speech_busy=False;self.speech_kind="";self.speech_target=None;self.speech_input=b"";self.speech_epoch=0;self.epoch=0
         self.speech=QProcess(self);self.speech.started.connect(self._speech_started);self.speech.finished.connect(self._speech_finished);self.speech.errorOccurred.connect(self._speech_error);self.speech_timer=QTimer(self);self.speech_timer.setSingleShot(True);self.speech_timer.timeout.connect(self.cancelSpeech)
@@ -265,14 +266,27 @@ class Controller(QObject):
         self.ai_program=exe
         self.ai_args=self._runtime_args(args)
         self.ai_gpu_retry=self.ai_args[self.ai_args.index('-ngl')+1]!='0'
-        self._prepare_process(self.ai, exe)
+        try:
+            if os.name=='nt':
+                self.ai_invocation=NativeInvocation(self.student.path.parent,'ai',exe,self.ai_args)
+                self.ai_args=self.ai_invocation.args
+            self._prepare_process(self.ai, exe, self.ai_invocation)
+        except (OSError,ValueError) as e:
+            self._release_invocation('ai');self.ai_busy=False;self.ai_exam=None;self.message=str(e);self.changed.emit();return
         self.ai.setProgram(exe)
         self.ai.setArguments(self.ai_args)
         self.ai.start()
         self.ai_timer.start(180000)
         self.changed.emit()
 
-    def _prepare_process(self, process, program):
+    def _release_invocation(self,kind):
+        invocation=getattr(self,kind+'_invocation',None)
+        if invocation is not None:
+            setattr(self,kind+'_invocation',None)
+            try:invocation.close()
+            except OSError:pass # Windows may temporarily retain a file handle.
+
+    def _prepare_process(self, process, program, invocation=None):
         env=QProcessEnvironment.systemEnvironment()
         if env.contains('LD_LIBRARY_PATH_ORIG'):
             env.insert('LD_LIBRARY_PATH',env.value('LD_LIBRARY_PATH_ORIG'))
@@ -280,9 +294,9 @@ class Controller(QObject):
             env.remove('LD_LIBRARY_PATH')
         if os.name=='nt':
             root=Path(sys.executable).parent
-            env.insert('PATH',str(root/'PySide6')+os.pathsep+str(root)+os.pathsep+env.value('PATH'))
+            env.insert('PATH',str(Path(program).resolve().parent)+os.pathsep+str(root/'PySide6')+os.pathsep+str(root)+os.pathsep+env.value('PATH'))
         process.setProcessEnvironment(env)
-        process.setWorkingDirectory(str(Path(program).resolve().parent))
+        process.setWorkingDirectory(str(invocation.cwd if invocation else Path(program).resolve().parent))
 
     def _ai_output(self):
         self.ai_text=(self.ai_text+self.ai_decoder.decode(bytes(self.ai.readAllStandardOutput())))[-30000:];self.changed.emit()
@@ -298,12 +312,15 @@ class Controller(QObject):
             self.message='GPU ile çalıştırma başarısız oldu. Aynı istek CPU ile tekrar deneniyor.'
             self.ai.setArguments(self.ai_args);self.ai.start();self.ai_timer.start(180000);self.changed.emit()
             return
+        self._release_invocation('ai')
         self.message='İstek iptal edildi.' if self.ai_cancelled else ('Öğretmen yanıtı hazır; bu bir sınav puanı değildir.' if code==0 else 'Yerel model çalışmadı: '+self.ai_err[-600:])
         if self.ai_exam and not self.ai_cancelled and code==0:
             try:save_result(self.student,*self.ai_exam,self.ai_text);self.message='AI çalışma değerlendirmesi kaydedildi; bağımsız eğitmen sonucu değildir.'
             except ValueError as e:self.message=str(e)
         self.ai_exam=None;self.changed.emit()
-    def _ai_error(self,*_):
+    def _ai_error(self,error):
+        if error!=QProcess.ProcessError.FailedToStart:return # finished handles crashes
+        self._release_invocation('ai');self.ai_exam=None
         self.ai_timer.stop();self.ai_busy=False;self.message='Yerel model başlatılamadı: '+self.ai.errorString();self.changed.emit()
     def _ai_timeout(self):
         self.ai_cancelled=True;self.ai.kill();self.message='Yerel model zaman sınırını aştı.';self.changed.emit()
@@ -319,6 +336,7 @@ class Controller(QObject):
         self.cancelSpeech()
         if self.speech.state()!=QProcess.ProcessState.NotRunning:self.speech.waitForFinished(3000)
         if self.ai.state()!=QProcess.ProcessState.NotRunning:self.ai.kill();self.ai.waitForFinished(3000)
+        self._release_invocation('ai');self._release_invocation('speech')
         self.player.stop()
         self.discardRecording();self.rec_tmp.cleanup()
 
@@ -456,7 +474,14 @@ class Controller(QObject):
     def _run_speech(self,kind,program,args,target,data=b''):
         if self.speech.state()!=QProcess.ProcessState.NotRunning:return
         self.speech_kind=kind;self.speech_target=target;self.speech_input=data;self.speech_epoch=self.epoch;self.speech_busy=True
-        self._prepare_process(self.speech,program)
+        try:
+            if os.name=='nt':
+                motor='whisper' if kind=='whisper' else ('piper' if '--model' in args else 'espeak')
+                self.speech_invocation=NativeInvocation(self.student.path.parent,motor,program,args,target)
+                args=self.speech_invocation.args
+            self._prepare_process(self.speech,program,self.speech_invocation)
+        except (OSError,ValueError) as e:
+            self._release_invocation('speech');self.speech_busy=False;self.speech_kind='';self.message=str(e);self.changed.emit();return
         self.speech.setProgram(program);self.speech.setArguments(args);self.speech.start();self.speech_timer.start(120000);self.changed.emit()
     @Slot()
     def transcribe(self):
@@ -482,16 +507,18 @@ class Controller(QObject):
     def _speech_finished(self,code,status):
         self.speech_timer.stop();self.speech_busy=False
         err=bytes(self.speech.readAllStandardError()).decode('utf-8','replace')[-500:];self.speech.readAllStandardOutput()
-        if self.speech_epoch!=self.epoch or not self.speech_kind:self.changed.emit();return
+        if self.speech_epoch!=self.epoch or not self.speech_kind:self._release_invocation('speech');self.changed.emit();return
         try:
             if code!=0:raise ValueError('Ses motoru başarısız: '+err)
+            if self.speech_invocation:self.speech_invocation.publish()
             if self.speech_kind=='whisper':self.transcript=read_transcript(self.speech_target);self.message='Transkripti kontrol et; telaffuz puanı değildir.'
             else:
                 validate_audio(self.speech_target);self.audio_mode='content' if self.speech_kind=='content_tts' else 'tts';self.player.setSource(QUrl.fromLocalFile(str(self.speech_target)));self.player.play();self.message='Örnek ses hazır.'
         except (OSError,ValueError,wave.Error,EOFError) as e:self.message=str(e)
-        self.speech_kind='';self.changed.emit()
-    def _speech_error(self,*_):
-        self.speech_timer.stop();self.speech_busy=False;self.speech_kind='';self.message='Ses motoru başlatılamadı: '+self.speech.errorString();self.changed.emit()
+        self._release_invocation('speech');self.speech_kind='';self.changed.emit()
+    def _speech_error(self,error):
+        if error!=QProcess.ProcessError.FailedToStart:return
+        self._release_invocation('speech');self.speech_timer.stop();self.speech_busy=False;self.speech_kind='';self.message='Ses motoru başlatılamadı: '+self.speech.errorString();self.changed.emit()
     @Slot()
     def cancelSpeech(self):
         active=self.speech_busy;self.speech_timer.stop();self.speech_kind='';self.speech_busy=False

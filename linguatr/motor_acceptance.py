@@ -78,7 +78,7 @@ def block_python_network():
 def exercise(app,b):
     b.navigate('today');b.setLevel('A1');b.navigate('tutor')
     start=time.monotonic()
-    b.askTutor('conversation','Say hello to a new student in one short English sentence.')
+    b.askTutor('conversation','Yeni öğrenciye İngilizce bir cümleyle merhaba de. Say hello to a new student.')
     wait_for(app,lambda:not b.ai_busy,200,lambda:'Tutor timed out: '+b.message)
     assert 'hazır' in b.message and b.ai_text.strip(),b.message
     print('Real Qwen response:',b.ai_text.strip()[:300],flush=True)
@@ -98,6 +98,7 @@ def exercise(app,b):
     assert 'station' in b.transcript.lower(),(b.transcript,b.message)
     print('Real Whisper transcript:',b.transcript,flush=True)
     assert b.student.db.execute("SELECT count(*) FROM attempts WHERE category='exam'").fetchone()[0]==0
+    assert not list(b.student.path.parent.glob('native-*')), 'Native staging files remain'
 
 
 def run(profile,phase):
