@@ -131,9 +131,20 @@ class Quiz:
         return ok,q['answers'],q.get('why','')
 
 def lesson_questions(record):
-    # Keep final examples out of the teaching panel. These are practice checks, not CEFR evidence.
-    rows=record['examples']; selected=rows[-2:]
-    return [{'prompt':x.get('before','')+'___'+x.get('after',''),'answers':[x['answer']],'why':x.get('tr','')} for x in selected]
+    questions = []
+    for example in record['examples'][-2:]:
+        before = example.get('before', '')
+        after = example.get('after', '')
+        target = example['answer']
+        gap = before + '___' + after
+        meaning = example.get('tr', '').strip()
+        prompt = f'{meaning}\n{gap}' if meaning else gap
+        questions.append({
+            'prompt': prompt,
+            'answers': [target],
+            'why': 'Örnek cümle: ' + before + target + after,
+        })
+    return questions
 
 def options_question(q):
     choices=list(q['options']);idx=q.get('correct',q.get('answer'))

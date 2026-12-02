@@ -4,6 +4,7 @@ Use only teaching examples, never the two scored lesson-check examples.
 Supplementary tasks are not scored and do not claim to be authored contrasts.
 """
 from .engine import LEVELS
+from .unit_practice import UNIT_PRACTICE
 
 GUIDANCE={
     'A0':('1 kısa İngilizce cümle yaz. Örnekteki yapıyı koru; yalnızca anlamını bildiğin bir kelimeyi değiştir.',
@@ -27,6 +28,16 @@ def study_support(record):
     """Return labelled, optional scaffolding; preserve all authored fields."""
     level=record['level']
     if level not in LEVELS:raise ValueError('Geçersiz ders seviyesi')
+    unit = UNIT_PRACTICE.get(record.get('group'))
+    if unit:
+        contrast, task, check = unit
+        supplements = (
+            ('contrast', 'Ünitede anlam farkı', contrast),
+            ('task', 'Rehberli üretim · ünite uygulaması (isteğe bağlı)', task),
+            ('criteria', 'Öz kontrol (puanlanmaz)', check),
+        )
+        return [f'{label}: {text}' for field, label, text in supplements
+                if not filled(record.get(field))]
     teaching=record['examples'][:-2]
     rendered=[''.join(str(x.get(k,'')) for k in ('before','answer','after')) for x in teaching[:2]]
     task,check=GUIDANCE[level]
