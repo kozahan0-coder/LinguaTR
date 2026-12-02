@@ -2,7 +2,30 @@
 
 1 Aralık 2026. Temel sürüm LinguaTR 9.0 Beta Preview 6. Teslim edilen DEB ve EXE, uygulamanın çalıştırılabilir dağıtımlarıdır. İki pakette de Python, PySide6/Qt, 931 ders kaydı ve üç yerel motor bulunur. Model ağırlıkları isteğe bağlıdır.
 
-## Teslim ve test durumu
+## GitHub doğrulaması · 2 Aralık 2026
+
+Geliştirme ve testler özel `kozahan0-coder/LinguaTR` deposunun `main` dalında sürüyor. Tam kaynak aktarımında Git ağaç özeti, dosya içerikleri ve yürütülebilir dosya izinleriyle birlikte buluttaki kaynakla eşleşti. Önceki paketlerin SHA-256 değerleri aşağıdaki tabloda yer alıyor. [Beta dağıtımı ve özgün kaynak arşivi](https://github.com/kozahan0-coder/LinguaTR/releases/tag/v9.0-beta).
+
+| Kaynak testi | Sonuç |
+|---|---|
+| Ubuntu 24.04 x64 | 76/76 birim ve veri testi geçti. 931/931 MP3 doğrulandı. Gerçek Qt/QML uygulaması yazılımsal çizimle açıldı ve gezinme testi geçti. |
+| Windows Server 2022 x64 | 74/76 test geçti. POSIX başlatıcısı ve ayrı eSpeak yürütülebiliri için iki test atlandı. 931/931 MP3 doğrulandı. Kurulum paketinden bağımsız olarak kaynak kodundan Qt/QML açılış ve gezinme testi geçti. |
+| Ayrı Linux bulut oturumu | Gerçek Qt Quick penceresi 1150 × 780 çizildi. Fareyle ilk ders açıldı. A0, A1, A2, B1 ve B2 için birer sınavda okuma, MP3 çözme, dinleme ve üretim ekranları çalıştı. Konuşma yanıtı verilmediğinde hiçbir seviye yeterli sayılmadı. |
+
+İlk Windows koşusunda kısa ve uzun geçici dosya yollarını karşılaştıran testler ve kapanmamış test veritabanları hata verdi. Motor arşivinde dosya adı doğrulamasını platformun ayraç dönüşümünden önce yapacak şekilde düzelttik. Geçici SQLite bağlantıları test sonunda kapanıyor ve yol testleri aynı dosyanın çözülmüş yolunu kullanıyor. Bu değişiklikler `main` dalında. `v9.0-beta` etiketindeki kurucular 1 Aralık teslimindeki dosyaları koruyor. [İki platformun kaynak testleri](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46792675529).
+
+### Yayımlanan kuruculardan yapılan testler
+
+GitHub Releases üzerinden indirilen DEB ve EXE dosyalarının SHA-256 değerleri 1 Aralık teslimindeki değerlerle eşleşti. Her iki kurucu da kendi işletim sisteminde sınandı.
+
+| Paket | Doğrulanan işlem |
+|---|---|
+| Ubuntu 24.04 amd64 DEB | APT kurdu. Masaüstü giriş dosyası bulundu. Kurulu uygulama Xvfb üzerinde X11/xcb ile Qt/QML gezinme testini tamamladı. APT kaldırdıktan sonra uygulama çalıştırılabilir dosyasının silindiği doğrulandı. |
+| Windows x64 EXE | Windows Server 2022 üzerinde NSIS sessiz kurulumu tamamlandı. Başlat kısayolunun hedefi ve argümanı denetlendi. Paketin içindeki Python ve Qt, Windows pencere arka ucuyla uygulamanın gezinme testini tamamladı. Kaldırıcı çalıştı. Program, kısayol ve kaldırma kaydının silindiği doğrulandı. |
+
+Kurulum sihirbazı elle tıklanmadı. Windows 10/11 kullanıcı masaüstü, fiziksel mikrofon ve Radeon donanım performansı ayrıca sınanmayı bekliyor. Bu paketler önceki teslimin açılış mesajında her platformda “offscreen” yazar. Kurulum iş akışı platformu açıkça seçer. Güncel kaynak, kullanılan Qt platformunun adını sonuçta gösterir. [İndirilen kurucuların kurulum ve kaldırma kayıtları](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46792978915/attempts/2).
+
+## 1 Aralık teslim ve test durumu
 
 | Alan | Test ve gözlem |
 |---|---|

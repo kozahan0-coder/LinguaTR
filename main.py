@@ -57,7 +57,7 @@ def main():
                 invalid=[w for w in warnings if ('Main.qml:' in w or 'qrc:/' in w) and any(t in w for t in ('ReferenceError','TypeError','Binding loop','Unable to assign','Cannot assign','is not a function'))]
                 if invalid:
                     print('QML runtime binding failures: '+repr(invalid),file=sys.stderr);return 3
-                print('Qt offscreen smoke passed (not physical GPU/microphone test).');return 0
+                print(f'Qt smoke passed (platform={app.platformName()}).');return 0
             return app.exec()
         finally:
             if controller:controller.shutdown()
