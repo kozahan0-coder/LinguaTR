@@ -66,7 +66,7 @@ class ExamReviewTests(unittest.TestCase):
     def test_ai_receives_current_form_context_and_rubric(self):
         form=self.c.get('exam','B2-1')
         ctx=production_context(form,'writing')
-        text=' '.join('The evidence suggests that a broader evaluation should compare different districts and measure outcomes before adopting the policy permanently. The report describes a plausible improvement, but the available results do not establish causation. A reasonable alternative is to continue the experiment with appropriate comparisons and consider the costs, passenger comfort, accessibility, and operational consequences across the city.'.split())
+        text=' '.join('The evidence suggests that a broader evaluation should compare different districts and measure outcomes before adopting the policy permanently. The report describes a plausible improvement, but the available results do not establish causation. A reasonable alternative is to continue the experiment with appropriate comparisons and consider the costs, passenger comfort, accessibility, and operational consequences across the city. A comparison group would also help distinguish seasonal changes from the intervention itself.'.split())
         with patch('linguatr.ai_assessment.command',return_value=('engine',['-p','old','-n','384'])):
             _,args=build_request('engine','model','B2','writing',task_text(ctx),text,rubric=ctx['rubric'])
         prompt=args[args.index('-p')+1]
