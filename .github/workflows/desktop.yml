@@ -46,7 +46,7 @@ jobs:
   exam-audio:
     if: github.event_name == 'pull_request' && github.head_ref == 'egitim/baslangic-uygulamalari'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
     steps:
@@ -57,11 +57,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: python tools/audit_exam_audio.py --output "$RUNNER_TEMP/exam-audio-review"
+      - run: python tools/audit_exam_audio.py --compare-small --output "$RUNNER_TEMP/exam-audio-review" --blind-output "$RUNNER_TEMP/exam-blind-review"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: exam-audio-review-${{ github.sha }}
           path: ${{ runner.temp }}/exam-audio-review/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exam-blind-listening-${{ github.sha }}
+          path: ${{ runner.temp }}/exam-blind-review/
           if-no-files-found: error
           retention-days: 30

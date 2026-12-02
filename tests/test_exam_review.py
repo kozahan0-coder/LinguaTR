@@ -8,7 +8,7 @@ from linguatr.practice import practice_questions
 from linguatr.learning import record_exam,assessment_status
 from linguatr.ai_assessment import CRITERIA,build_request
 from unittest.mock import patch
-from tools.audit_exam_audio import compare
+from tools.audit_exam_audio import compare, evidence_present, review_status, blind_item
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -81,3 +81,23 @@ class ExamReviewTests(unittest.TestCase):
         self.assertLess(score,1)
         self.assertTrue(any('not' in x['expected'] for x in diff))
         self.assertTrue(any('7' in x['expected'] for x in diff))
+
+    def test_review_evidence_does_not_ignore_negation_or_homophones(self):
+        self.assertTrue(evidence_present('ends in seven','It ends in 7.'))
+        self.assertFalse(evidence_present('not on Monday','On Monday.'))
+        self.assertFalse(evidence_present('two apples','To apples.'))
+        self.assertFalse(evidence_present('at six','At seven.'))
+        self.assertEqual(review_status(False,True),'small_only')
+        self.assertEqual(review_status(False,False),'neither_literal')
+
+    def test_blind_packet_never_contains_answer_key_or_transcript(self):
+        for level in ('A0','A1','A2','B1','B2'):
+            for i in range(1,7):
+                r=self.c.get('exam',f'{level}-{i}')
+                item=blind_item(r)
+                self.assertEqual(len(item['questions']),3)
+                self.assertEqual(item['audio'],r['id']+'.mp3')
+                self.assertNotIn(r['listening'],json.dumps(item,ensure_ascii=False))
+                for q in item['questions']:
+                    self.assertEqual(set(q),{'number','prompt','options'})
+                self.assertEqual(item['review']['answers'],['','',''])
