@@ -31,6 +31,7 @@ from .practice import requires_audio, practice_questions, audio_route
 from .lesson_support import study_support
 from .backup import restore_backup
 from .native_invocation import NativeInvocation
+from .exam_guidance import production_blocks, production_context, task_text
 
 CATEGORIES={'lesson':'Kurs','vocab':'Kelime','pedagogy':'Soru bankası','question':'Eski soru bankası','model':'Kullanım modelleri','immersion':'Okuma ve dinleme','speaking':'Konuşma','exam':'Seviye değerlendirmesi','context':'Bağlam pratiği','placement':'Başlangıç taraması'}
 class Controller(QObject):
@@ -84,7 +85,7 @@ class Controller(QObject):
         if self.view=='quiz' and self.quiz and self.quiz.finished:progress='Bölüm tamamlandı' if self.cat=='exam' else f'{sum(self.quiz.results)} / {len(self.quiz.results)}'
         if self.view=='placement' and self.placement and self.placement.recommendation is None:
             q=self.placement.quiz.current;prompt=q['prompt'];options=q.get('options',[]);progress=f'{LEVELS[self.placement.index]} · {self.placement.quiz.index+1}/{len(self.placement.quiz.questions)}'
-        if self.view=='exam_production':blocks=['Yazma: '+r['writing'],'Konuşma: '+r['speaking'],'Bağımsız değerlendirici notu veya kendi öz değerlendirmen. Kayıt geçicidir. Whisper transkriptini kontrol et; manuel değerlendirme doğrulanmamıştır.']
+        if self.view=='exam_production':blocks=production_blocks(r)+['Bağımsız değerlendirici notu veya kendi öz değerlendirmen. Kayıt geçicidir. Whisper transkriptini kontrol et; manuel değerlendirme doğrulanmamıştır.']
         return {'tutorNote':self.tutor_note, 'bundledEngines': {k:bool(bundled_executable(n)) for k,n in [('ai','llama-cli'),('whisper','whisper-cli'),('piper','piper')]},
                 'guide': self.guides[self.level], 'versionLabel':DISPLAY_VERSION, 'audioHint':audio_hint,'audioSetup':audio_setup,
                 'lessonProgress': self.lesson_progress,
@@ -258,7 +259,7 @@ class Controller(QObject):
             w=[int(x.strip()) for x in w_scores.split(',')] if w_scores.strip() else None
             sp=[int(x.strip()) for x in s_scores.split(',')] if s_scores.strip() else None
             speech_source='confirmed_whisper' if confirmed and self.rec_path and self.rec_path.is_file() and self.transcript.strip() and spoken.strip()==self.transcript.strip() else 'manual'
-            record_exam(self.student,self.rid,self.exam_read,self.exam_listen,writing,spoken,'reviewer' if reviewer else 'self',w,sp,speech_source=speech_source)
+            record_exam(self.student,self.rid,self.exam_read,self.exam_listen,writing,spoken,'reviewer' if reviewer else 'self',w,sp,speech_source=speech_source,production_revision='exam-production-1')
             self.last_exam=self.student.db.execute('SELECT last_insert_rowid()').fetchone()[0];self.discardRecording();self.view='exam_result';self.message='Sınav kaydedildi. Manuel inceleme kimliği doğrulanmaz; resmî yeterlilik belgesi değildir.'
         except (ValueError,TypeError) as e:self.message=str(e)
         self.changed.emit()
@@ -571,7 +572,10 @@ class Controller(QObject):
         if self.view!='exam_result' or self.ai_busy or not self.last_exam:return
         try:
             item,text=answer_for(self.student,self.last_exam,kind);form=self.content.get('exam',item)
-            exe,args=build_request(self.student.setting('ai_exe',''),self.student.setting('ai_model',''),form['level'],kind,form[kind],text)
+            row=self.student.db.execute('SELECT detail FROM attempts WHERE id=?',(self.last_exam,)).fetchone()
+            detail=json.loads(row[0])
+            context=production_context(form,kind) if detail.get('production_revision')=='exam-production-1' else None
+            exe,args=build_request(self.student.setting('ai_exe',''),self.student.setting('ai_model',''),form['level'],kind,task_text(context) if context else form[kind],text,rubric=context['rubric'] if context else None)
         except (ValueError,OSError,KeyError) as e:self.message=str(e);self.changed.emit();return
         self.ai_exam=(self.last_exam,kind,fingerprint(text));self.ai_text='';self.ai_err='';self.ai_busy=True;self.ai_cancelled=False;self.message='Yerel model sınav yanıtını inceliyor.';self._start_ai(exe,args)
 

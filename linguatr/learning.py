@@ -35,7 +35,7 @@ def assessment_status(content, student, level):
     return {'attempted':len(first),'forms':len(forms),'reading':sum(good(d,'reading') for d in first),'listening':sum(good(d,'listening') for d in first),'passed':passed}
 
 
-def record_exam(student,item,reading,listening,writing,speaking_evidence,source='self',writing_scores=None,speaking_scores=None,*,speech_source='manual'):
+def record_exam(student,item,reading,listening,writing,speaking_evidence,source='self',writing_scores=None,speaking_scores=None,*,speech_source='manual',production_revision=None):
     for x in (reading,listening):
         if not isinstance(x,(tuple,list)) or len(x)!=2 or type(x[0]) is not int or x[1]!=3 or not 0<=x[0]<=3: raise ValueError('Geçersiz sınav sonucu')
     if source not in ('self','reviewer'): raise ValueError('Geçersiz değerlendirme kaynağı')
@@ -46,7 +46,11 @@ def record_exam(student,item,reading,listening,writing,speaking_evidence,source=
             if len(vals)!=4 or any(type(v) is not int or not 0<=v<=3 for v in vals): raise ValueError('Dört ölçüt için 0–3 puan gerekli')
             review[k]=list(vals)
     if source=='reviewer' and (not writing.strip() or not speaking_evidence.strip() or len(review)!=3): raise ValueError('Bağımsız değerlendirme için iki üretim kanıtı ve ölçüt puanları gerekli')
-    student.attempt('exam',item,detail={'reading':list(reading),'listening':list(listening),'writing':writing[:12000],'speaking_evidence':speaking_evidence[:12000],'speech_source':speech_source,'review':review,'status':'internal_only'})
+    detail={'reading':list(reading),'listening':list(listening),'writing':writing[:12000],'speaking_evidence':speaking_evidence[:12000],'speech_source':speech_source,'review':review,'status':'internal_only'}
+    if production_revision is not None:
+        if production_revision!='exam-production-1':raise ValueError('Bilinmeyen üretim görev sürümü')
+        detail['production_revision']=production_revision
+    student.attempt('exam',item,detail=detail)
 
 
 def daily_plan(content,student,level,minutes):

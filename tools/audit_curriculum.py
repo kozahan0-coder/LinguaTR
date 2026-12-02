@@ -126,6 +126,22 @@ def main():
         (args.output/'advanced-review-summary.json').write_text(json.dumps(stats,ensure_ascii=False,indent=2),encoding='utf-8')
         print('B1-B2 semantic review coverage: '+json.dumps(stats,ensure_ascii=True))
     finally:c.close()
+    from linguatr.exam_guidance import FORM_GUIDE, production_context, QUESTION_TEXT
+    form_review=[]
+    for level,packet in packets.items():
+        for entry in packet['exams']:
+            r=entry['record'];rid=entry['id']
+            items=[]
+            for phase,k in [('reading','r'),('listening','l')]:
+                for i,(q,compiled,span) in enumerate(zip(r[k],practice_questions('exam',r,phase),FORM_GUIDE[rid][phase+'_evidence'])):
+                    assert span in r[phase],(rid,phase,i,span)
+                    items.append({'phase':phase,'number':i+1,'before':q['q'],'after':compiled['prompt'],
+                                  'answer':compiled['answers'][0],'source_evidence':span})
+            form_review.append({'id':rid,'level':level,'items':items,'writing':production_context(r,'writing'),
+                                'speaking':production_context(r,'speaking'),'human_audio_review':'pending'})
+    assert len(form_review)==30
+    (args.output/'exam-form-review.json').write_text(json.dumps(form_review,ensure_ascii=False,indent=2),encoding='utf-8')
+    print('Exam form review: 30 forms, 180 source evidence spans, 60 production briefs, '+str(len(QUESTION_TEXT))+' prompt clarifications')
     print(json.dumps({k:v for k,v in report.items() if k!='findings'},ensure_ascii=True))
     assert report['records']==37160 and report['exam_forms']==30
     assert report['missing_audio_files']==0

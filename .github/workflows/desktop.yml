@@ -43,3 +43,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - run: python tools/smoke_qt.py
+  exam-audio:
+    if: github.event_name == 'pull_request' && github.head_ref == 'egitim/baslangic-uygulamalari'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python tools/audit_exam_audio.py --output "$RUNNER_TEMP/exam-audio-review"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exam-audio-review-${{ github.sha }}
+          path: ${{ runner.temp }}/exam-audio-review/
+          if-no-files-found: error
+          retention-days: 30

@@ -17,7 +17,11 @@ def practice_questions(category, record, phase=''):
     if category == 'exam':
         if phase not in ('reading','listening'):
             raise ValueError('Geçersiz sınav bölümü')
-        return [options_question(q) for q in record['r' if phase == 'reading' else 'l']]
+        from .exam_guidance import objective_prompt
+        questions=[options_question(q) for q in record['r' if phase == 'reading' else 'l']]
+        for index,q in enumerate(questions):
+            q['prompt']=objective_prompt(record,phase,index,q['prompt'])
+        return questions
     if category == 'placement' or (category == 'context' and record.get('options')):
         return [options_question(record)]
     if category == 'context' and record.get('correct') is not None:

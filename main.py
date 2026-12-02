@@ -86,6 +86,27 @@ def main():
                 assert 'Kabul edildi.' in window.property('quizFeedbackText')
                 assert 'verify survey results' in window.property('quizFeedbackText')
                 print('B1-B2 lesson QML prompt and feedback passed.')
+                # Representative production-screen smoke with real exam record.
+                # The audio audit separately decodes the actual MP3 files; no
+                # playback or acoustic claim is made by this offscreen test.
+                controller.browse('exam');controller.setLevel('B2');controller.open('B2-1')
+                controller.startQuiz();app.processEvents()
+                while not controller.quiz.finished:
+                    controller.answer(controller.quiz.current['answers'][0]);app.processEvents()
+                controller.finish();app.processEvents()
+                assert controller.ui['examPhase']=='listening' and not controller.ui['ready']
+                assert content.get('exam','B2-1')['listening'] not in '\\n'.join(controller.ui['blocks'])
+                controller.heard=True
+                controller.startQuiz();app.processEvents()
+                while not controller.quiz.finished:
+                    controller.answer(controller.quiz.current['answers'][0]);app.processEvents()
+                controller.finish();app.processEvents()
+                assert controller.ui['view']=='exam_production'
+                blocks='\\n'.join(controller.ui['blocks'])
+                assert content.get('exam','B2-1')['reading'] in blocks
+                assert content.get('exam','B2-1')['listening'] not in blocks
+                assert 'kanıt sınırı' in blocks and 'Anlam/ileti' in blocks
+                print('Exam production source and rubric UI smoke passed.')
                 invalid=[w for w in warnings if ('Main.qml:' in w or 'qrc:/' in w) and any(t in w for t in ('ReferenceError','TypeError','Binding loop','Unable to assign','Cannot assign','is not a function'))]
                 if invalid:
                     print('QML runtime binding failures: '+repr(invalid),file=sys.stderr);return 3

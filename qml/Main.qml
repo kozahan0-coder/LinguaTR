@@ -242,7 +242,7 @@ ApplicationWindow {
                         CheckBox { id: confirmTranscript; visible: vm.recordAvailable && vm.transcript.trim().length>0 && spoken.text.trim()===vm.transcript.trim(); text: "Bu transkript kendi ses kaydımla eşleşiyor"; onVisibleChanged: if (!visible) checked=false }
                         Muted { text: "Elle yazılan veya düzenlenen metin pratik için değerlendirilebilir; AI seviye önerisi için onaylanmış kayıt transkripti gerekir." }
                         CheckBox { id: reviewer; text: "Bağımsız değerlendirici puanı (kimlik doğrulanmaz)" }
-                        Body { text: "Yazma: görev, düzen, kelime, dilbilgisi. Konuşma: görev, anlaşılabilirlik, dil, iletişim. Her biri 0–3; virgülle dört puan. Öz değerlendirme için boş bırakılabilir." }
+                        Body { text: "Yazma: görev, düzen, kelime, dilbilgisi. Konuşma: görev, anlam/ileti, kelime, dilbilgisi. Sıra AI ölçütleriyle aynıdır; telaffuz/akustik akıcılık puanı değildir. Her biri 0–3; virgülle dört puan. Öz değerlendirme için boş bırakılabilir." }
                         TextField { id: ws; Layout.fillWidth: true; placeholderText: "Yazma: 2,2,2,2" }
                         TextField { id: ss; Layout.fillWidth: true; placeholderText: "Konuşma: 2,2,2,2" }
                         Action { text: "Sınavı kaydet"; enabled: !vm.recording && !vm.speechBusy; onClicked: backend.submitExam(writing.text,spoken.text,reviewer.checked,ws.text,ss.text,confirmTranscript.visible && confirmTranscript.checked) }
