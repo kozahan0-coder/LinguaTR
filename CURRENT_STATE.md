@@ -24,3 +24,5 @@ Durum satırdaki kapsam içindir. Ayrıntılı ortam ve kanıtlar [TEST_REPORT.m
 | Final kabulü | Kısmen tamamlandı | Windows kullanıcı masaüstü, saha donanımı, öğretim kalitesi ve güncel commit’ten kurucu üretimi açık. |
 
 293ac6f adayında eski kaynak profili kurulu uygulamada başarıyla sınandı. Yeni gerçek kurucu yükseltme matrisi kabul bekliyor; kayıtlar beta Student koduyla hazırlanıyor, UI etkileşimiyle üretilmiyor.
+
+6f28a9b: Windows beta yükseltmesi geçti; Ubuntu eski beta ikinci pencere kapanışı zaman aşımına uğradı. Test yardımcısı EWMH kapatma isteğine geçirildi; yeni kabul bekliyor.

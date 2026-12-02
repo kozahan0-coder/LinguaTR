@@ -123,7 +123,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y "./previous-installer/$ASSET" xvfb xauth xdotool openbox
+          sudo apt-get install -y "./previous-installer/$ASSET" xvfb xauth wmctrl openbox
           export XDG_DATA_HOME="$RUNNER_TEMP/upgrade-data"
           profile="$XDG_DATA_HOME/LinguaTR/LinguaTR9Alpha"
           test ! -e "$profile"
