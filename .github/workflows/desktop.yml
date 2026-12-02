@@ -71,3 +71,21 @@ jobs:
           path: ${{ runner.temp }}/exam-blind-review/
           if-no-files-found: error
           retention-days: 30
+  exam-human-review-pack:
+    if: github.event_name == 'pull_request' && github.head_ref == 'egitim/baslangic-uygulamalari'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/listening_review.py pack --output "$RUNNER_TEMP/listening-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: listening-review-offline-${{ github.sha }}
+          path: ${{ runner.temp }}/listening-review/
+          if-no-files-found: error
+          retention-days: 30

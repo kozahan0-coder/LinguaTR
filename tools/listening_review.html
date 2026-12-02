@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinguaTR · Bağımsız dinleme incelemesi</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 system-ui,sans-serif;color:#203642;background:#f1f5f6;margin:0}main{max-width:920px;margin:auto;padding:24px}h1{font-size:2rem}h2{margin-top:0}article,.panel{background:white;border:1px solid #d3e0e4;border-radius:14px;padding:20px;margin:18px 0}label{display:block;margin:10px 0}input,select,textarea,button{font:inherit}select,textarea,input[type=text]{width:100%;padding:9px;border:1px solid #8aa6af;border-radius:6px;background:white}textarea{min-height:64px}audio{width:100%}button{padding:10px 14px;background:#176b63;color:white;border:none;border-radius:6px;cursor:pointer;margin:4px}.hint{color:#526977}fieldset{border:1px solid #d3e0e4;margin:12px 0;border-radius:8px}legend{font-weight:600}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}#progress{font-weight:600}
+</style>
+</head>
+<body><main>
+<h1>Bağımsız dinleme incelemesi</h1>
+<p>30 gerçek sınav kaydı · 90 soru. Kaynak metin ve cevap anahtarı bu pakette bulunmaz. İlk dinlemede soruları yanıtlayın; gerektiğinde ikinci kez dinleyip duyduğunuz ifadeyi veya anlaşılmayan bölgenin zamanını kaydedin.</p>
+<div class="panel">
+<label>Değerlendirici kodu (takma ad, kişisel bilgi gerekmez)<input id="reviewer" type="text" maxlength="48"></label>
+<label><input id="independent" type="checkbox"> Cevap anahtarını, yazılı kaynağı ve diğer değerlendiricinin cevaplarını görmeden bağımsız inceleme yaptığımı beyan ediyorum.</label>
+<div class="toolbar"><button id="save" type="button">Taslağı JSON kaydet</button><button id="finish" type="button">Tam incelemeyi JSON kaydet</button><label>Taslak yükle <input id="load" type="file" accept=".json,application/json"></label></div>
+<p id="progress" role="status"></p><p class="hint">Her formda üç yanıt, duyulan ifade veya belirsizlik notu, hız ve anlaşılabilirlik değerlendirmesi zorunludur. Taslağı kaydedip sonra devam edebilirsiniz. Bu sayfa çevrimdışı çalışır; verileri internete göndermez.</p>
+</div><div id="forms"></div></main>
+<script type="application/json" id="packet">__PACKET_JSON__</script>
+<script>
+"use strict";
+const packet=JSON.parse(document.getElementById("packet").textContent);
+const $=id=>document.getElementById(id);
+const nodes=[];
+function el(tag,text,parent){const n=document.createElement(tag);if(text!==null)n.textContent=text;if(parent)parent.append(n);return n}
+function labeled(parent,text,tag){const l=el("label",text,parent);return el(tag,null,l)}
+function options(select,rows){for(const [value,label] of rows){let o=el("option",label,select);o.value=value}}
+function valueField(parent,label,max){const n=labeled(parent,label,"textarea");n.maxLength=max;return n}
+for(const f of packet.forms){
+ const card=el("article",null,$("forms"));el("h2",f.id,card);
+ const audio=el("audio",null,card);audio.controls=true;audio.preload="none";audio.src=f.audio;
+ const questions=[];
+ for(const q of f.questions){
+  const field=el("fieldset",null,card);el("legend",q.number+". "+q.prompt,field);
+  const select=labeled(field,"Yanıt","select");options(select,[["","Seçiniz"],...q.options.map((v,i)=>[String(i),v]),["unclear","Duyamadım / karar veremedim"]]);
+  const evidence=valueField(field,"Duyduğunuz kanıt veya belirsizlik ve zaman bilgisi",1000);questions.push({q,select,evidence});
+ }
+ const clarity=labeled(card,"Anlaşılabilirlik","select");options(clarity,[["","Seçiniz"],["clear","Anlaşılır"],["partly_unclear","Kısmen belirsiz"],["unclear","Anlaşılmıyor"]]);
+ const pace=labeled(card,"Düzeye göre hız","select");options(pace,[["","Seçiniz"],["appropriate","Uygun"],["too_fast","Çok hızlı"],["too_slow","Çok yavaş"],["uncertain","Emin değilim"]]);
+ const pronunciation=valueField(card,"Telaffuz / ses sorunu (varsa)",1000);
+ const notes=valueField(card,"Diğer notlar (varsa; belirsiz ses için açıklayın)",2000);
+ nodes.push({f,questions,clarity,pace,pronunciation,notes});
+}
+function snapshot(){return {schema:packet.schema,packet_sha256:packet.packet_sha256,reviewer:$("reviewer").value.trim(),independent:$("independent").checked,forms:nodes.map(n=>({id:n.f.id,sha256:n.f.sha256,clarity:n.clarity.value,pace:n.pace.value,pronunciation:n.pronunciation.value,notes:n.notes.value,answers:n.questions.map(({q,select,evidence})=>({number:q.number,answer:select.value==="unclear"?null:select.value===""?"":q.options[Number(select.value)],evidence:evidence.value.trim()}))}))}}
+function completed(f){return f.clarity&&f.pace&&(f.clarity==="clear"||f.pronunciation.trim()||f.notes.trim())&&f.answers.every(a=>a.answer!==""&&a.evidence)}
+function update(){const s=snapshot();$("progress").textContent=s.forms.filter(completed).length+"/30 form tamamlandı."}
+function download(requireComplete){const s=snapshot();if(requireComplete&&(!s.reviewer||!s.independent||!s.forms.every(completed))){alert("Önce tüm alanları ve bağımsız inceleme beyanını tamamlayın.");return}const blob=new Blob([JSON.stringify(s,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=el("a",null,document.body);a.href=url;a.download=requireComplete?"dinleme-inceleme.json":"dinleme-taslak.json";a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$("save").onclick=()=>download(false);$("finish").onclick=()=>download(true);
+$("load").onchange=async()=>{try{const file=$("load").files[0];if(!file||file.size>2000000)throw Error();const s=JSON.parse(await file.text());if(s.schema!==packet.schema||s.packet_sha256!==packet.packet_sha256||!Array.isArray(s.forms)||s.forms.length!==nodes.length)throw Error();for(let i=0;i<nodes.length;i++){const n=nodes[i],r=s.forms[i];if(r.id!==n.f.id||r.sha256!==n.f.sha256||!Array.isArray(r.answers)||r.answers.length!==3)throw Error();for(let j=0;j<3;j++){const a=r.answers[j],q=n.questions[j].q;if(a.number!==q.number||!(a.answer===null||a.answer===""||q.options.includes(a.answer)))throw Error()}}$("reviewer").value=String(s.reviewer||"").slice(0,48);$("independent").checked=s.independent===true;for(let i=0;i<nodes.length;i++){const n=nodes[i],r=s.forms[i];n.clarity.value=r.clarity;n.pace.value=r.pace;n.pronunciation.value=String(r.pronunciation||"").slice(0,1000);n.notes.value=String(r.notes||"").slice(0,2000);for(let j=0;j<3;j++){const a=r.answers[j],item=n.questions[j];item.select.value=a.answer===null?"unclear":a.answer===""?"":String(item.q.options.indexOf(a.answer));item.evidence.value=String(a.evidence||"").slice(0,1000)}}update()}catch{alert("Taslak bu pakete ait değil veya geçersiz.")}};
+document.addEventListener("input",update);document.addEventListener("change",update);update();
+</script></body></html>
