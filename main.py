@@ -72,12 +72,19 @@ def main():
                 assert window.property('quizPromptVisible')
                 assert 'Deny sonrasında -ing' in window.property('quizPromptText')
                 controller.answer('having been');app.processEvents()
-                assert 'Doğru.' in controller.ui['feedback']
+                assert 'Kabul edildi.' in controller.ui['feedback']
                 assert 'waste fiilini' in window.property('quizPromptText')
                 controller.answer('to waste');app.processEvents()
                 assert window.property('quizFeedbackVisible')
                 assert 'Senin cümlen: We avoid to waste food.' in window.property('quizFeedbackText')
                 assert 'Avoid sonrasında -ing' in window.property('quizFeedbackText')
+                controller.browse('lesson');controller.setLevel('B2');controller.open('c7-B2-lex-037')
+                controller.startQuiz();app.processEvents()
+                assert window.property('quizPromptVisible')
+                assert 'hedef ifadeyi' in window.property('quizPromptText')
+                controller.answer('verify survey results');app.processEvents()
+                assert 'Kabul edildi.' in window.property('quizFeedbackText')
+                assert 'verify survey results' in window.property('quizFeedbackText')
                 print('B1-B2 lesson QML prompt and feedback passed.')
                 invalid=[w for w in warnings if ('Main.qml:' in w or 'qrc:/' in w) and any(t in w for t in ('ReferenceError','TypeError','Binding loop','Unable to assign','Cannot assign','is not a function'))]
                 if invalid:

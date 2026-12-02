@@ -3,11 +3,12 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-from linguatr.engine import Content
+from linguatr.engine import Content, normalize
 from linguatr.lesson_support import study_support
 from linguatr.practice import practice_questions
 from linguatr.unit_practice import UNIT_PRACTICE
 from linguatr.advanced_checks import CHECKS
+from linguatr.advanced_review import review_question
 
 
 class CurriculumPracticeTests(unittest.TestCase):
@@ -31,12 +32,13 @@ class CurriculumPracticeTests(unittest.TestCase):
             questions = practice_questions('lesson', lesson)
             self.assertEqual(len(questions), 2)
             for number, (question, example) in enumerate(zip(questions, lesson['examples'][-2:]),1):
-                self.assertEqual(question['prompt'].splitlines()[0], example['tr'])
-                self.assertIn('___', question['prompt'])
-                review=CHECKS.get(f"{lesson['id']}:{number}")
-                self.assertEqual(question['answers'], [example['answer']]+(review['alternatives'] if review else []))
-                self.assertIn(example['before'] + example['answer'] + example['after'],
-                              question['why'])
+                review=CHECKS.get(f"{lesson['id']}:{number}") or review_question(lesson,number,example,normalize)
+                self.assertEqual(question['prompt'].splitlines()[0], review.get('meaning',example['tr']) if review else example['tr'])
+                self.assertIn('___',question['prompt'])
+                self.assertEqual(question['answers'],[example['answer']]+(review['alternatives'] if review else []))
+                before=review.get('before',example['before']) if review else example['before']
+                after=review.get('after',example['after']) if review else example['after']
+                self.assertIn(before+example['answer']+after,question['why'])
                 checks += 1
         self.assertEqual(units, {unit: 5 for unit in UNIT_PRACTICE})
         self.assertEqual(len(units), 36)

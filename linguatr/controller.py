@@ -168,7 +168,12 @@ class Controller(QObject):
     @Slot(str)
     def answer(self,text):
         if self.view!='quiz' or not self.quiz or self.quiz.finished or not text.strip():return
-        ok,answers,why=self.quiz.answer(text);self.feedback='' if self.cat=='exam' else ('Doğru.' if ok else 'Beklenen: '+ ' / '.join(answers))+'\n'+why
+        question=self.quiz.current
+        ok,answers,why=self.quiz.answer(text)
+        if self.cat=='exam':self.feedback=''
+        elif question.get('review_mode'):
+            self.feedback=('Kabul edildi.' if ok else 'Bu kontrolde kabul edilen örnekler: '+ ' / '.join(answers[:8]))+'\n'+why
+        else:self.feedback=('Doğru.' if ok else 'Beklenen: '+ ' / '.join(answers))+'\n'+why
         if self.quiz.finished:
             score,total=sum(self.quiz.results),len(self.quiz.results)
             if self.cat=='exam':

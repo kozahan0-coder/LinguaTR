@@ -114,6 +114,17 @@ def main():
                                  'key':e['answer'],'known_wrong':e.get('wrong','')})
         assert len(advanced)==1054
         (args.output/'advanced-checks.json').write_text(json.dumps(advanced,ensure_ascii=False,indent=2),encoding='utf-8')
+        from linguatr.advanced_review import review_rows
+        decisions=review_rows(c)
+        (args.output/'advanced-review.json').write_text(json.dumps(decisions,ensure_ascii=False,indent=2),encoding='utf-8')
+        changed=[r for r in decisions if r['decision']=='changed']
+        stats={'reviewed':len(decisions),'new_reviewed':sum(r['review_round']=='remaining-976' for r in decisions),
+               'changed':len(changed),'new_changed':sum(r['review_round']=='remaining-976' for r in changed),
+               'with_alternatives':sum(len(r['accepted'])>1 for r in decisions),
+               'by_level':{level:{'reviewed':sum(r['level']==level for r in decisions),
+                                  'changed':sum(r['level']==level for r in changed)} for level in ('B1','B2')}}
+        (args.output/'advanced-review-summary.json').write_text(json.dumps(stats,ensure_ascii=False,indent=2),encoding='utf-8')
+        print('B1-B2 semantic review coverage: '+json.dumps(stats,ensure_ascii=True))
     finally:c.close()
     print(json.dumps({k:v for k,v in report.items() if k!='findings'},ensure_ascii=True))
     assert report['records']==37160 and report['exam_forms']==30
