@@ -6,7 +6,8 @@ from linguatr.engine import Content,Student,Quiz,options_question
 from linguatr.exam_guidance import FORM_GUIDE,QUESTION_TEXT,production_blocks,production_context,task_text,RUBRIC_LABELS
 from linguatr.practice import practice_questions
 from linguatr.learning import record_exam,assessment_status
-from linguatr.ai_assessment import CRITERIA
+from linguatr.ai_assessment import CRITERIA,build_request
+from unittest.mock import patch
 from tools.audit_exam_audio import compare
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -61,6 +62,19 @@ class ExamReviewTests(unittest.TestCase):
                 new=json.loads(s.db.execute('SELECT detail FROM attempts ORDER BY id DESC LIMIT 1').fetchone()[0])
                 self.assertEqual(new['production_revision'],'exam-production-1')
             finally:s.close()
+
+    def test_ai_receives_current_form_context_and_rubric(self):
+        form=self.c.get('exam','B2-1')
+        ctx=production_context(form,'writing')
+        text=' '.join('The evidence suggests that a broader evaluation should compare different districts and measure outcomes before adopting the policy permanently. The report describes a plausible improvement, but the available results do not establish causation. A reasonable alternative is to continue the experiment with appropriate comparisons and consider the costs, passenger comfort, accessibility, and operational consequences across the city.'.split())
+        with patch('linguatr.ai_assessment.command',return_value=('engine',['-p','old','-n','384'])):
+            _,args=build_request('engine','model','B2','writing',task_text(ctx),text,rubric=ctx['rubric'])
+        prompt=args[args.index('-p')+1]
+        self.assertIn(form['reading'],prompt)
+        self.assertIn(ctx['rubric'][0],prompt)
+        self.assertIn('Specific task criteria',prompt)
+        self.assertIn('Learner answer:\n'+text,prompt)
+        self.assertNotIn(form['listening'],prompt)
 
     def test_audio_comparison_keeps_negation_and_numbers(self):
         score,diff=compare('Not on Monday. At 7.','On Monday. At 8.')

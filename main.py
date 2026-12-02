@@ -95,14 +95,14 @@ def main():
                     controller.answer(controller.quiz.current['answers'][0]);app.processEvents()
                 controller.finish();app.processEvents()
                 assert controller.ui['examPhase']=='listening' and not controller.ui['ready']
-                assert content.get('exam','B2-1')['listening'] not in '\\n'.join(controller.ui['blocks'])
+                assert content.get('exam','B2-1')['listening'] not in '\n'.join(controller.ui['blocks'])
                 controller.heard=True
                 controller.startQuiz();app.processEvents()
                 while not controller.quiz.finished:
                     controller.answer(controller.quiz.current['answers'][0]);app.processEvents()
                 controller.finish();app.processEvents()
                 assert controller.ui['view']=='exam_production'
-                blocks='\\n'.join(controller.ui['blocks'])
+                blocks='\n'.join(controller.ui['blocks'])
                 assert content.get('exam','B2-1')['reading'] in blocks
                 assert content.get('exam','B2-1')['listening'] not in blocks
                 assert 'kanıt sınırı' in blocks and 'Anlam/ileti' in blocks
