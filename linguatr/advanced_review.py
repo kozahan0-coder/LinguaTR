@@ -184,7 +184,19 @@ def _terms(record):
     rule=record.get('rule','')
     if 'altı ifadeyi bağlamıyla öğren. ' not in rule:return {}
     text=rule.split('altı ifadeyi bağlamıyla öğren. ',1)[1].split(' Her ifadenin',1)[0].rstrip('.')
-    return dict(part.split(' = ',1) for part in text.split('; '))
+    terms={}
+    last=None
+    for part in text.split('; '):
+        if ' = ' in part:
+            key,gloss=part.split(' = ',1)
+            if key in terms:raise ValueError('Tekrarlanan ders hedefi.')
+            terms[key]=gloss;last=key
+        elif last is not None:
+            # Some Turkish glosses contain semicolon-separated senses.
+            terms[last]+='; '+part
+        else:raise ValueError('Geçersiz ders hedefi.')
+    if len(terms)!=6:raise ValueError('Altı ders hedefi bekleniyor.')
+    return terms
 
 def _variants(n,target,normalize):
     answers=[target]+ALTS.get(n,[])

@@ -46,7 +46,7 @@ class FullAdvancedReviewTests(unittest.TestCase):
 
     def test_translation_mismatch_and_lexical_articles(self):
         for rid,n,part in [('c7-B1-lex-038',2,'saat altıda'),
-                          ('c7-B1-lex-091',2,'taş köprü'),
+                          ('c7-B1-lex-093',2,'taş köprü'),
                           ('c7-B1-lex-104',2,'son akşam vapurunu')]:
             q=practice_questions('lesson',self.c.get('lesson',rid))[n-1]
             self.assertIn(part,q['prompt'])
@@ -62,6 +62,13 @@ class FullAdvancedReviewTests(unittest.TestCase):
         r['examples'][-2]['after']=' changed source.'
         with self.assertRaisesRegex(ValueError,'yeniden doğrulayın'):
             practice_questions('lesson',r)
+
+    def test_semicolon_in_gloss(self):
+        for i in range(30,34):
+            r=self.c.get('lesson',f'c7-B2-lex-{i:03d}')
+            for q,e in zip(practice_questions('lesson',r),r['examples'][-2:]):
+                self.assertTrue(correct(e['answer'],q['answers']))
+                self.assertIn('Ders hedefi:',q['why'])
 
     def test_spelling_not_global(self):
         self.assertFalse(correct('organize',['organise']))
