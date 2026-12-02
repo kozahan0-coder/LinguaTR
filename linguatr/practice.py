@@ -30,3 +30,16 @@ def practice_questions(category, record, phase=''):
         prompt='\n'.join(filter(None,[record.get('task',''),prompt]))
         return [{'prompt':prompt, 'answers':record['answers'], 'options':choices,'why':record.get('why','')}]
     raise ValueError('Bu etkinlikte nesnel alıştırma bulunmuyor.')
+
+
+def audio_route(category,record,rid,phase=''):
+    """Resolve the same logical audio source for the audit and UI."""
+    if not requires_audio(category,record,phase):return ('none',None)
+    if category=='context':
+        if record.get('kind')=='dinleme':
+            text=record.get('context','')
+            return ('tts',None) if isinstance(text,str) and text.strip() and len(text)<=6000 else ('invalid_tts',None)
+        if record.get('kind')=='dictation':
+            source=record.get('sourceId')
+            return ('packaged','immersion:'+source) if isinstance(source,str) and source else ('invalid_reference',None)
+    return ('packaged',category+':'+rid)

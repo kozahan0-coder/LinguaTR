@@ -82,7 +82,7 @@ def exercise(app,b):
     wait_for(app,lambda:not b.ai_busy,200,lambda:'Tutor timed out: '+b.message)
     print('Teacher attempt diagnostics:',json.dumps(b.ai_metrics,ensure_ascii=True),flush=True)
     assert 'hazır' in b.message and b.ai_text.strip(),b.message
-    print('Real Qwen response:',b.ai_text.strip()[:300],flush=True)
+    print('Real Qwen response:',json.dumps(b.ai_text.strip()[:300],ensure_ascii=True),flush=True)
     print(f'CPU teacher elapsed {time.monotonic()-start:.2f}s',flush=True)
     assert b.ai_metrics['ok'] and b.ai_metrics['usedLayers']==0 and b.ai_metrics['firstOutput']>=0
     print('Teacher timing metrics:',json.dumps(b.ai_metrics),flush=True)
@@ -100,12 +100,16 @@ def exercise(app,b):
     b.transcribe()
     wait_for(app,lambda:not b.speech_busy,130,lambda:'Whisper timed out: '+b.message)
     assert 'station' in b.transcript.lower(),(b.transcript,b.message)
-    print('Real Whisper transcript:',b.transcript,flush=True)
+    print('Real Whisper transcript:',json.dumps(b.transcript,ensure_ascii=True),flush=True)
     assert b.student.db.execute("SELECT count(*) FROM attempts WHERE category='exam'").fetchone()[0]==0
     assert not list(b.student.path.parent.glob('native-*')), 'Native staging files remain'
 
 
 def run(profile,phase):
+    # The installed Windows embedded runtime does not inherit the source CI
+    # job's UTF-8 mode. Redirected stdout may otherwise be cp1252.
+    for stream in (sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8',errors='backslashreplace')
     profile=disposable(profile,phase)
     if phase=='reopen':
         block_python_network()

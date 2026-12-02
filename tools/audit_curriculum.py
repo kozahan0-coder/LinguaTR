@@ -8,7 +8,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from linguatr.engine import Content,LEVELS,normalize
-from linguatr.practice import practice_questions,requires_audio
+from linguatr.practice import practice_questions,requires_audio,audio_route
+from linguatr.lesson_support import study_support
 
 OBJECTIVE=('lesson','immersion','exam','placement','context','question','pedagogy')
 SAMPLED=('lesson','vocab','immersion','speaking','pedagogy','context','placement')
@@ -34,7 +35,8 @@ def question_findings(q):
 
 def run(content,audio):
     counts=defaultdict(Counter);findings=[];samples=defaultdict(lambda:defaultdict(list))
-    audio_ids={r[0] for r in content.db.execute('SELECT record_id FROM audio')}
+    audio_map=dict(content.db.execute('SELECT record_id,filename FROM audio'))
+    audio_ids=set(audio_map);routes=Counter();supplements=Counter();missing_files=set()
     phases=Counter();all_exams=[]
     for row in content.db.execute('SELECT category,id,level,title,payload FROM records ORDER BY category,level,seq'):
         category,rid,level,title,raw=row
@@ -46,6 +48,8 @@ def run(content,audio):
             for field in ('rule','contrast','task','criteria'):
                 if not str(record.get(field,'')).strip():flag('lesson_missing_'+field)
             if len(record.get('examples',[]))<3:flag('too_few_lesson_examples')
+            extra=study_support(record)
+            if extra:supplements[level]+=1
         if category=='exam':
             all_exams.append({'level':level,'id':rid,'title':title,'record':record})
             for field in ('reading','writing','speaking'):
@@ -60,9 +64,13 @@ def run(content,audio):
                 if category=='exam' and len(questions)!=3:flag('exam_wrong_question_count',phase=phase)
                 for i,q in enumerate(questions):
                     for code in question_findings(q):flag(code,phase=phase,question=i+1)
-                if requires_audio(category,record,phase) and category+':'+rid not in audio_ids:
-                    # Some practice categories use optional synthesized audio.
-                    flag('no_packaged_audio',phase=phase)
+                route,key=audio_route(category,record,rid,phase)
+                if route!='none':routes[level,route]+=1
+                if route=='packaged':
+                    if key not in audio_ids:flag('missing_packaged_audio_reference',phase=phase,source=key)
+                    elif not (Path(audio)/audio_map[key]).is_file():
+                        missing_files.add(audio_map[key]);flag('missing_packaged_audio_file',phase=phase,source=key)
+                elif route in ('invalid_tts','invalid_reference'):flag(route,phase=phase)
         if category in SAMPLED:samples[level][category].append((rid,title))
     packets={}
     for level in LEVELS:
@@ -76,7 +84,7 @@ def run(content,audio):
     report={'scope':'Structural checks and reviewer sample only; semantic quality not certified.',
             'records':sum(sum(c.values()) for c in counts.values()),
             'counts':dict(counts),'objective_question_counts':[{'level':l,'category':c,'phase':p,'count':n} for (l,c,p),n in sorted(phases.items())],
-            'audio_manifest_records':len(audio_ids),'exam_forms':len(all_exams),
+            'audio_manifest_records':len(audio_ids),'unique_audio_files':len(set(audio_map.values())),'missing_audio_files':len(missing_files),'audio_routes':[{'level':l,'route':r,'count':n} for (l,r),n in sorted(routes.items())],'guided_lesson_supplements':dict(supplements),'exam_forms':len(all_exams),
             'finding_counts':dict(Counter(f['code'] for f in findings)),
             'findings':findings}
     return report,packets

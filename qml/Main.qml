@@ -267,8 +267,10 @@ ApplicationWindow {
                             Label { id: detailLabel; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: modelData; color: win.ink; font.pixelSize: 17 }
                         }
                     }
+                    Muted { visible: vm.view === "detail" && vm.audioHint.length>0; text: vm.audioHint }
+                    Action { visible: vm.view === "detail" && vm.audioSetup; text: "Piper modelini kurmak için Model Merkezi"; onClicked: backend.navigate("models") }
                     RowLayout { visible: vm.view === "detail" && vm.audio; Layout.fillWidth: true
-                        Action { text: "▶ Baştan dinle"; enabled: !vm.speechBusy; onClicked: backend.play() }
+                        Action { text: "▶ Baştan dinle"; enabled: !vm.speechBusy && !vm.audioSetup; onClicked: backend.play() }
                         Button { text: vm.paused ? "Sürdür" : "Duraklat"; enabled: vm.playing || vm.paused; onClicked: vm.paused ? backend.resumeAudio() : backend.pauseAudio() }
                     }
                     Muted { visible: vm.view === "detail" && vm.audio; text: vm.ready ? "Dinleme tamamlandı. Sorulara geçebilirsin." : "Soruları açmak için kaydı sonuna kadar dinle." }

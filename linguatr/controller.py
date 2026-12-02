@@ -5,6 +5,7 @@ import os
 import sys
 import codecs
 import time
+import shutil
 import json
 import random
 import wave
@@ -25,7 +26,8 @@ import threading
 import queue
 from .ai_assessment import build_request, answer_for, fingerprint, save_result, get_reviews, study_ready
 from .engine import Content, Student, Quiz, LEVELS
-from .practice import requires_audio, practice_questions
+from .practice import requires_audio, practice_questions, audio_route
+from .lesson_support import study_support
 from .backup import restore_backup
 from .native_invocation import NativeInvocation
 
@@ -49,10 +51,10 @@ class Controller(QObject):
     @Property('QVariantMap',notify=changed)
     def ui(self):
         rows,total=self.content.list(self.cat,self.level,self.query,self.offset) if self.view=='list' else ([],0)
-        r=self.record or {}; blocks=[]; prompt=''; options=[]; progress=''; audio=False; ready=False
+        r=self.record or {}; blocks=[]; prompt=''; options=[]; progress=''; audio=False; ready=False; audio_hint=''; audio_setup=False
         if self.view=='detail':
             if self.cat=='lesson':
-                blocks=[r.get('rule',''),r.get('contrast','')]+[x.get('before','')+x['answer']+x.get('after','')+'\n'+x.get('tr','') for x in r['examples'][:-2]]+[r.get('task',''),r.get('criteria','')]
+                blocks=[r.get('rule',''),r.get('contrast','')]+[x.get('before','')+x['answer']+x.get('after','')+'\n'+x.get('tr','') for x in r['examples'][:-2]]+[r.get('task',''),r.get('criteria','')]+study_support(r)
                 ready=True
             elif self.cat=='vocab':
                 blocks=[r.get('en',''),r.get('ipa','')]
@@ -65,6 +67,13 @@ class Controller(QObject):
             elif self.cat=='model':blocks=[r.get(k,'') for k in ('en','tr','type','ex','et')]
             elif self.cat=='context':
                 audio=r.get('kind') in ('dictation','dinleme');blocks=[r.get('context',''),r.get('prompt','')] if r.get('kind')!='dinleme' else ['Örnek sesi dinle; metin gizli.'];ready=not audio or self.heard
+                if r.get('kind')=='dinleme':
+                    if self.student.setting('piper_model',''):
+                        audio_hint='Yerel Piper ile ses oluşturulur; internet gerekmez.'
+                    elif os.name!='nt' and shutil.which('espeak'):
+                        audio_hint='Yerel eSpeak ile ses oluşturulur. Daha doğal ses için Piper modelini kurabilirsin.'
+                    else:
+                        audio_hint='Bu etkinlik için yerel Piper ses modeli gerekir. Model merkezinden kur.';audio_setup=True
             else:blocks=[r.get(k,'') for k in ('task','prompt','hint','q')];ready=True
         if self.view=='quiz' and self.quiz and not self.quiz.finished:
             if self.cat=='exam' and self.exam_phase=='reading':blocks=[r.get('reading','')]
@@ -76,7 +85,7 @@ class Controller(QObject):
             q=self.placement.quiz.current;prompt=q['prompt'];options=q.get('options',[]);progress=f'{LEVELS[self.placement.index]} · {self.placement.quiz.index+1}/{len(self.placement.quiz.questions)}'
         if self.view=='exam_production':blocks=['Yazma: '+r['writing'],'Konuşma: '+r['speaking'],'Bağımsız değerlendirici notu veya kendi öz değerlendirmen. Kayıt geçicidir. Whisper transkriptini kontrol et; manuel değerlendirme doğrulanmamıştır.']
         return {'tutorNote':self.tutor_note, 'bundledEngines': {k:bool(bundled_executable(n)) for k,n in [('ai','llama-cli'),('whisper','whisper-cli'),('piper','piper')]},
-                'guide': self.guides[self.level],
+                'guide': self.guides[self.level], 'audioHint':audio_hint,'audioSetup':audio_setup,
                 'lessonProgress': self.lesson_progress,
                 'examFeedback': exam_feedback(self.student,self.last_exam) if self.view=='exam_result' else [],
                 'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'aiMetrics':self.ai_metrics,'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view=='detail' and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
@@ -126,9 +135,17 @@ class Controller(QObject):
     @Slot()
     def play(self):
         if self.view!='detail' or not self.record:return
-        if self.cat=='context' and self.record.get('kind')=='dinleme':
-            self.heard=False;self._speak_text(self.record.get('context',''),not bool(self.student.setting('piper_model','')),True);return
-        p=self.content.audio_file('immersion',self.record['sourceId'],self.audio) if self.cat=='context' and self.record.get('kind')=='dictation' else self.content.audio_file(self.cat,self.rid,self.audio)
+        route,key=audio_route(self.cat,self.record,self.rid,self.exam_phase)
+        if route=='tts':
+            self.heard=False
+            fallback=not bool(self.student.setting('piper_model',''))
+            if fallback and (os.name=='nt' or not shutil.which('espeak')):
+                self.message='Bu dinleme etkinliği için Piper modelini Model Merkezi üzerinden kur.';self.changed.emit();return
+            self._speak_text(self.record['context'],fallback,True);return
+        if route!='packaged':
+            self.heard=False;self.message='Bu etkinliğin geçerli ses kaynağı yok.';self.changed.emit();return
+        category,source=key.split(':',1)
+        p=self.content.audio_file(category,source,self.audio)
         if not p:self.heard=False;self.message='Ses paketi bulunamadı. Profil ekranından audio klasörünü seç.';self.changed.emit();return
         self.heard=False;self.audio_mode='';self.player.stop();self.audio_mode="content";self.player.setSource(QUrl.fromLocalFile(str(p.resolve())));self.player.play();self.changed.emit()
     @Slot()
