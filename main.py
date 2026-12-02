@@ -65,6 +65,82 @@ def main():
                     controller.open(controller.ui['rows'][0]['id']);app.processEvents();assert controller.ui['view']=='detail'
                 for view in ('today','practice','profile','models','memory','tutor'):
                     controller.navigate(view);app.processEvents();assert controller.ui['view']==view
+                # Real QML label bindings: instruction must be visible before answering.
+                controller.browse('lesson');controller.setLevel('B1');controller.open('c7-B1-63-1')
+                controller.startQuiz();app.processEvents()
+                window=engine.rootObjects()[0]
+                assert window.property('quizPromptVisible')
+                assert 'Deny sonrasında -ing' in window.property('quizPromptText')
+                controller.answer('having been');app.processEvents()
+                assert 'Kabul edildi.' in controller.ui['feedback']
+                assert 'waste fiilini' in window.property('quizPromptText')
+                controller.answer('to waste');app.processEvents()
+                assert window.property('quizFeedbackVisible')
+                assert 'Senin cümlen: We avoid to waste food.' in window.property('quizFeedbackText')
+                assert 'Avoid sonrasında -ing' in window.property('quizFeedbackText')
+                controller.browse('lesson');controller.setLevel('B2');controller.open('c7-B2-lex-037')
+                controller.startQuiz();app.processEvents()
+                assert window.property('quizPromptVisible')
+                assert 'hedef ifadeyi' in window.property('quizPromptText')
+                controller.answer('verify survey results');app.processEvents()
+                assert 'Kabul edildi.' in window.property('quizFeedbackText')
+                assert 'verify survey results' in window.property('quizFeedbackText')
+                print('B1-B2 lesson QML prompt and feedback passed.')
+                # Representative production-screen smoke with real exam record.
+                # The audio audit separately decodes the actual MP3 files; no
+                # playback or acoustic claim is made by this offscreen test.
+                controller.browse('exam');controller.setLevel('B2');controller.open('B2-1')
+                controller.startQuiz();app.processEvents()
+                while not controller.quiz.finished:
+                    controller.answer(controller.quiz.current['answers'][0]);app.processEvents()
+                controller.finish();app.processEvents()
+                assert controller.ui['examPhase']=='listening' and not controller.ui['ready']
+                assert content.get('exam','B2-1')['listening'] not in '\n'.join(controller.ui['blocks'])
+                controller.heard=True
+                controller.startQuiz();app.processEvents()
+                while not controller.quiz.finished:
+                    controller.answer(controller.quiz.current['answers'][0]);app.processEvents()
+                controller.finish();app.processEvents()
+                assert controller.ui['view']=='exam_production'
+                blocks='\n'.join(controller.ui['blocks'])
+                assert content.get('exam','B2-1')['reading'] in blocks
+                assert content.get('exam','B2-1')['listening'] not in blocks
+                assert 'kanıt sınırı' in blocks and 'Anlam/ileti' in blocks
+                print('Exam production source and rubric UI smoke passed.')
+                # Dictation: authentic record and existing audio gate, no
+                # transcript or answer before the student's submission.
+                import json
+                row=content.db.execute("SELECT id,payload FROM records WHERE category='context' AND json_extract(payload,'$.kind')='dictation' ORDER BY level,seq LIMIT 1").fetchone()
+                assert row is not None
+                rid,raw=row;record=json.loads(raw)
+                controller.browse('context');controller.setLevel(record['level']);controller.open(rid);app.processEvents()
+                from linguatr.engine import normalize
+                expected=record['correct']
+                assert controller.ui['title']=='Dikte · Dinle ve yaz'
+                assert normalize(expected) not in normalize('\n'.join(controller.ui['blocks']))
+                assert not controller.ui['ready']
+                controller.startQuiz();assert controller.view=='detail'
+                controller.startDictationAfterPause();assert controller.view=='detail'
+                assert not controller.ui['dictationPauseReady']
+                # Simulate only the paused player's state to exercise the actual
+                # slot, not real audio output. No exam gate is relaxed.
+                from unittest.mock import patch
+                with patch.object(controller,'_dictation_pause_ready',return_value=True):
+                    assert controller.ui['dictationPauseReady']
+                    controller.startDictationAfterPause();app.processEvents()
+                    assert controller.view=='quiz' and not controller.heard
+                    assert window.property('quizPromptVisible')
+                controller.open(rid);app.processEvents()
+                # Simulated completion for smoke only; real decoding was
+                # verified independently, not claimed by this test.
+                controller.heard=True;controller.startQuiz();app.processEvents()
+                assert controller.view=='quiz' and window.property('quizPromptVisible')
+                assert normalize(expected) not in normalize(window.property('quizPromptText'))
+                assert not controller.ui['blocks']
+                controller.answer(expected);app.processEvents()
+                assert window.property('quizFeedbackVisible')
+                assert 'Örnek metin: '+expected in window.property('quizFeedbackText')
+                print('Dictation transcript hidden until answer; audio gate and feedback passed.')
                 invalid=[w for w in warnings if ('Main.qml:' in w or 'qrc:/' in w) and any(t in w for t in ('ReferenceError','TypeError','Binding loop','Unable to assign','Cannot assign','is not a function'))]
                 if invalid:
                     print('QML runtime binding failures: '+repr(invalid),file=sys.stderr);return 3

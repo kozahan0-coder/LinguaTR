@@ -27,10 +27,11 @@ import threading
 import queue
 from .ai_assessment import build_request, answer_for, fingerprint, save_result, get_reviews, study_ready
 from .engine import Content, Student, Quiz, LEVELS
-from .practice import requires_audio, practice_questions, audio_route
+from .practice import requires_audio, practice_questions, audio_route, DICTATION_TITLE, DICTATION_INSTRUCTION, dictation_prompt, dictation_pause_ready
 from .lesson_support import study_support
 from .backup import restore_backup
 from .native_invocation import NativeInvocation
+from .exam_guidance import production_blocks, production_context, task_text
 
 CATEGORIES={'lesson':'Kurs','vocab':'Kelime','pedagogy':'Soru bankası','question':'Eski soru bankası','model':'Kullanım modelleri','immersion':'Okuma ve dinleme','speaking':'Konuşma','exam':'Seviye değerlendirmesi','context':'Bağlam pratiği','placement':'Başlangıç taraması'}
 class Controller(QObject):
@@ -49,6 +50,11 @@ class Controller(QObject):
     def _media_status(self,status):
         if status==QMediaPlayer.MediaStatus.EndOfMedia and self.audio_mode=="content" and self.view=='detail' and self.record and requires_audio(self.cat,self.record,self.exam_phase):self.heard=True;self.changed.emit()
     def _audio_error(self,*_):self.message='Ses oynatılamadı; dinleme kanıtı kaydedilmedi.';self.heard=False;self.changed.emit()
+    def _dictation_pause_ready(self):
+        return dictation_pause_ready(self.cat,self.record or {},view=self.view,
+            audio_mode=self.audio_mode,paused=self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,
+            position_ms=self.player.position(),has_error=self.player.error()!=QMediaPlayer.Error.NoError)
+
     @Property('QVariantMap',notify=changed)
     def ui(self):
         rows,total=self.content.list(self.cat,self.level,self.query,self.offset) if self.view=='list' else ([],0)
@@ -67,7 +73,15 @@ class Controller(QObject):
             elif self.cat=='speaking':blocks=[r.get(k,'') for k in ('task','prompt','target','tip')]+([r.get('text',''),r.get('model',''),str(r.get('checks',''))] if self.revealed else [])
             elif self.cat=='model':blocks=[r.get(k,'') for k in ('en','tr','type','ex','et')]
             elif self.cat=='context':
-                audio=r.get('kind') in ('dictation','dinleme');blocks=[r.get('context',''),r.get('prompt','')] if r.get('kind')!='dinleme' else ['Örnek sesi dinle; metin gizli.'];ready=not audio or self.heard
+                audio=r.get('kind') in ('dictation','dinleme')
+                if r.get('kind')=='dictation':
+                    blocks=[DICTATION_INSTRUCTION,dictation_prompt(r)]
+                    if blocks[0]==blocks[1]:blocks.pop()
+                elif r.get('kind')=='dinleme':
+                    blocks=['Örnek sesi dinle; metin gizli.']
+                else:
+                    blocks=[r.get('context',''),r.get('prompt','')]
+                ready=not audio or self.heard
                 if r.get('kind')=='dinleme':
                     if self.student.setting('piper_model',''):
                         audio_hint='Yerel Piper ile ses oluşturulur; internet gerekmez.'
@@ -84,12 +98,12 @@ class Controller(QObject):
         if self.view=='quiz' and self.quiz and self.quiz.finished:progress='Bölüm tamamlandı' if self.cat=='exam' else f'{sum(self.quiz.results)} / {len(self.quiz.results)}'
         if self.view=='placement' and self.placement and self.placement.recommendation is None:
             q=self.placement.quiz.current;prompt=q['prompt'];options=q.get('options',[]);progress=f'{LEVELS[self.placement.index]} · {self.placement.quiz.index+1}/{len(self.placement.quiz.questions)}'
-        if self.view=='exam_production':blocks=['Yazma: '+r['writing'],'Konuşma: '+r['speaking'],'Bağımsız değerlendirici notu veya kendi öz değerlendirmen. Kayıt geçicidir. Whisper transkriptini kontrol et; manuel değerlendirme doğrulanmamıştır.']
+        if self.view=='exam_production':blocks=production_blocks(r)+['Bağımsız değerlendirici notu veya kendi öz değerlendirmen. Kayıt geçicidir. Whisper transkriptini kontrol et; manuel değerlendirme doğrulanmamıştır.']
         return {'tutorNote':self.tutor_note, 'bundledEngines': {k:bool(bundled_executable(n)) for k,n in [('ai','llama-cli'),('whisper','whisper-cli'),('piper','piper')]},
                 'guide': self.guides[self.level], 'versionLabel':DISPLAY_VERSION, 'audioHint':audio_hint,'audioSetup':audio_setup,
                 'lessonProgress': self.lesson_progress,
                 'examFeedback': exam_feedback(self.student,self.last_exam) if self.view=='exam_result' else [],
-                'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'aiMetrics':self.ai_metrics,'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view=='detail' and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
+                'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'aiMetrics':self.ai_metrics,'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view=='detail' and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':DICTATION_TITLE if self.cat=='context' and r.get('kind')=='dictation' else r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'dictationPractice':self.cat=='context' and r.get('kind')=='dictation','dictationPauseReady':self._dictation_pause_ready(),'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
     def reset(self):self.audio_mode='';self.role_session=None;self.epoch+=1;self.cancelSpeech();self.transcript="";self.discardRecording();self.player.stop();self.player.setSource(QUrl());self.audio_mode="";self.heard=False;self.record=None;self.quiz=None;self.finished=False;self.feedback='';self.message='';self.revealed=False;self.exam_phase='';self.exam_read=None;self.exam_listen=None
     @Slot(str)
     def navigate(self,view):
@@ -162,13 +176,30 @@ class Controller(QObject):
         r=self.record
         if self.view!='detail' or not r:return
         if requires_audio(self.cat,r,self.exam_phase) and not self.heard:return
+        self._begin_quiz(r)
+
+    @Slot()
+    def startDictationAfterPause(self):
+        # Explicit learner action after pausing real playback; do not mark
+        # the entire recording as heard or relax the exam listening gate.
+        if not self._dictation_pause_ready():return
+        self._begin_quiz(self.record)
+
+    def _begin_quiz(self,r):
         try:qs=practice_questions(self.cat,r,self.exam_phase)
         except ValueError as e:self.message=str(e);self.changed.emit();return
         self.audio_mode='';self.player.stop();self.quiz=Quiz(qs);self.view='quiz';self.finished=False;self.feedback='';self.changed.emit()
     @Slot(str)
     def answer(self,text):
         if self.view!='quiz' or not self.quiz or self.quiz.finished or not text.strip():return
-        ok,answers,why=self.quiz.answer(text);self.feedback='' if self.cat=='exam' else ('Doğru.' if ok else 'Beklenen: '+ ' / '.join(answers))+'\n'+why
+        question=self.quiz.current
+        ok,answers,why=self.quiz.answer(text)
+        if self.cat=='exam':self.feedback=''
+        elif question.get('dictation'):
+            self.feedback=('Kabul edildi.' if ok else 'Yazımını dinlediğin örnekle karşılaştır.')+'\nSenin yazdığın: '+text.strip()[:12000]+'\nÖrnek metin: '+answers[0]+'\n'+why
+        elif question.get('review_mode'):
+            self.feedback=('Kabul edildi.' if ok else 'Bu kontrolde kabul edilen örnekler: '+ ' / '.join(answers[:8]))+'\n'+why
+        else:self.feedback=('Doğru.' if ok else 'Beklenen: '+ ' / '.join(answers))+'\n'+why
         if self.quiz.finished:
             score,total=sum(self.quiz.results),len(self.quiz.results)
             if self.cat=='exam':
@@ -253,7 +284,7 @@ class Controller(QObject):
             w=[int(x.strip()) for x in w_scores.split(',')] if w_scores.strip() else None
             sp=[int(x.strip()) for x in s_scores.split(',')] if s_scores.strip() else None
             speech_source='confirmed_whisper' if confirmed and self.rec_path and self.rec_path.is_file() and self.transcript.strip() and spoken.strip()==self.transcript.strip() else 'manual'
-            record_exam(self.student,self.rid,self.exam_read,self.exam_listen,writing,spoken,'reviewer' if reviewer else 'self',w,sp,speech_source=speech_source)
+            record_exam(self.student,self.rid,self.exam_read,self.exam_listen,writing,spoken,'reviewer' if reviewer else 'self',w,sp,speech_source=speech_source,production_revision='exam-production-1')
             self.last_exam=self.student.db.execute('SELECT last_insert_rowid()').fetchone()[0];self.discardRecording();self.view='exam_result';self.message='Sınav kaydedildi. Manuel inceleme kimliği doğrulanmaz; resmî yeterlilik belgesi değildir.'
         except (ValueError,TypeError) as e:self.message=str(e)
         self.changed.emit()
@@ -566,7 +597,10 @@ class Controller(QObject):
         if self.view!='exam_result' or self.ai_busy or not self.last_exam:return
         try:
             item,text=answer_for(self.student,self.last_exam,kind);form=self.content.get('exam',item)
-            exe,args=build_request(self.student.setting('ai_exe',''),self.student.setting('ai_model',''),form['level'],kind,form[kind],text)
+            row=self.student.db.execute('SELECT detail FROM attempts WHERE id=?',(self.last_exam,)).fetchone()
+            detail=json.loads(row[0])
+            context=production_context(form,kind) if detail.get('production_revision')=='exam-production-1' else None
+            exe,args=build_request(self.student.setting('ai_exe',''),self.student.setting('ai_model',''),form['level'],kind,task_text(context) if context else form[kind],text,rubric=context['rubric'] if context else None)
         except (ValueError,OSError,KeyError) as e:self.message=str(e);self.changed.emit();return
         self.ai_exam=(self.last_exam,kind,fingerprint(text));self.ai_text='';self.ai_err='';self.ai_busy=True;self.ai_cancelled=False;self.message='Yerel model sınav yanıtını inceliyor.';self._start_ai(exe,args)
 

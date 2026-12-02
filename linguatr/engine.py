@@ -128,12 +128,45 @@ class Quiz:
     def answer(self,text):
         if self.finished:raise ValueError('Quiz finished')
         q=self.current;ok=correct(text,q['answers']);self.results.append(ok);self.index+=1
-        return ok,q['answers'],q.get('why','')
+        why=q.get('why','')
+        if 'reviewed_parts' in q:
+            before,after=q['reviewed_parts']
+            why='Senin cümlen: '+before+str(text).strip()[:200]+after+'\n'+why
+            if not ok:
+                why+='\nBu yanıt bu kontrolün kabul listesinde değil. Hedef anlamı ve yapıyı örnekle karşılaştır; başka geçerli İngilizce ifadeler de olabilir.'
+        return ok,q['answers'],why
 
 def lesson_questions(record):
-    # Keep final examples out of the teaching panel. These are practice checks, not CEFR evidence.
-    rows=record['examples']; selected=rows[-2:]
-    return [{'prompt':x.get('before','')+'___'+x.get('after',''),'answers':[x['answer']],'why':x.get('tr','')} for x in selected]
+    questions = []
+    from .advanced_checks import CHECKS
+    from .advanced_review import review_question
+    for number,example in enumerate(record['examples'][-2:],1):
+        before = example.get('before', '')
+        after = example.get('after', '')
+        target = example['answer']
+        gap = before + '___' + after
+        meaning = example.get('tr', '').strip()
+        prompt = f'{meaning}\n{gap}' if meaning else gap
+        question={
+            'prompt': prompt,
+            'answers': [target],
+            'why': 'Örnek cümle: ' + before + target + after,
+        }
+        review=CHECKS.get(f"{record.get('id','')}:{number}") if record.get('level') in ('B1','B2') else None
+        if not review and record.get('level') in ('B1','B2'):
+            review=review_question(record,number,example,normalize)
+        if review:
+            if [before,target,after,example.get('tr','')]!=review['source']:
+                raise ValueError('Ders kontrolü değişti; incelenmiş cevap kararını yeniden doğrulayın.')
+            before=review.get('before',before);after=review.get('after',after)
+            meaning=review.get('meaning',meaning);gap=before+'___'+after
+            question['prompt']=f"{meaning}\n{review['instruction']}\n{gap}"
+            question['answers']+=review['alternatives']
+            question['why']='Örnek cümle: '+before+target+after+'\n'+review['explanation']
+            question['reviewed_parts']=(before,after)
+            question['review_mode']=review.get('mode','reviewed')
+        questions.append(question)
+    return questions
 
 def options_question(q):
     choices=list(q['options']);idx=q.get('correct',q.get('answer'))

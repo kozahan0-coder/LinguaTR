@@ -1,0 +1,41 @@
+name: B1 dinleme adaylari
+on:
+  pull_request:
+    paths:
+      - 'tools/compare_exam_recordings.py'
+      - 'tools/audit_exam_audio.py'
+      - 'linguatr/exam_guidance.py'
+      - 'content/curriculum.sqlite3'
+      - 'audio/**'
+      - '.github/workflows/exam-recording-candidates.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate-audio:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'egitim/baslangic-uygulamalari'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python tools/compare_exam_recordings.py --output "$RUNNER_TEMP/candidate-audit" --blind-output "$RUNNER_TEMP/candidate-blind"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B1-candidate-audit-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate-audit/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B1-blind-AB-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate-blind/
+          if-no-files-found: error
+          retention-days: 30

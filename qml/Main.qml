@@ -11,6 +11,10 @@ ApplicationWindow {
     title: "LinguaTR · " + vm.versionLabel
     color: "#f5f7fa"
     property var vm: backend.ui
+    readonly property string quizPromptText: quizPromptLabel.text
+    readonly property bool quizPromptVisible: quizPromptLabel.visible
+    readonly property string quizFeedbackText: quizFeedbackLabel.text
+    readonly property bool quizFeedbackVisible: quizFeedbackLabel.visible
     property color ink: "#172b3b"
     property color muted: "#597080"
     property color accent: "#176b63"
@@ -238,7 +242,7 @@ ApplicationWindow {
                         CheckBox { id: confirmTranscript; visible: vm.recordAvailable && vm.transcript.trim().length>0 && spoken.text.trim()===vm.transcript.trim(); text: "Bu transkript kendi ses kaydımla eşleşiyor"; onVisibleChanged: if (!visible) checked=false }
                         Muted { text: "Elle yazılan veya düzenlenen metin pratik için değerlendirilebilir; AI seviye önerisi için onaylanmış kayıt transkripti gerekir." }
                         CheckBox { id: reviewer; text: "Bağımsız değerlendirici puanı (kimlik doğrulanmaz)" }
-                        Body { text: "Yazma: görev, düzen, kelime, dilbilgisi. Konuşma: görev, anlaşılabilirlik, dil, iletişim. Her biri 0–3; virgülle dört puan. Öz değerlendirme için boş bırakılabilir." }
+                        Body { text: "Yazma: görev, düzen, kelime, dilbilgisi. Konuşma: görev, anlam/ileti, kelime, dilbilgisi. Sıra AI ölçütleriyle aynıdır; telaffuz/akustik akıcılık puanı değildir. Her biri 0–3; virgülle dört puan. Öz değerlendirme için boş bırakılabilir." }
                         TextField { id: ws; Layout.fillWidth: true; placeholderText: "Yazma: 2,2,2,2" }
                         TextField { id: ss; Layout.fillWidth: true; placeholderText: "Konuşma: 2,2,2,2" }
                         Action { text: "Sınavı kaydet"; enabled: !vm.recording && !vm.speechBusy; onClicked: backend.submitExam(writing.text,spoken.text,reviewer.checked,ws.text,ss.text,confirmTranscript.visible && confirmTranscript.checked) }
@@ -273,7 +277,8 @@ ApplicationWindow {
                         Action { text: "▶ Baştan dinle"; enabled: !vm.speechBusy && !vm.audioSetup; onClicked: backend.play() }
                         Button { text: vm.paused ? "Sürdür" : "Duraklat"; enabled: vm.playing || vm.paused; onClicked: vm.paused ? backend.resumeAudio() : backend.pauseAudio() }
                     }
-                    Muted { visible: vm.view === "detail" && vm.audio; text: vm.ready ? "Dinleme tamamlandı. Sorulara geçebilirsin." : "Soruları açmak için kaydı sonuna kadar dinle." }
+                    Muted { visible: vm.view === "detail" && vm.audio; text: vm.ready ? "Dinleme tamamlandı. Sorulara geçebilirsin." : vm.dictationPractice ? "İlk cümleyi duyduğunda Duraklat’a bas ve yazmaya geç. Gerekirse baştan dinle." : "Soruları açmak için kaydı sonuna kadar dinle." }
+                    Action { visible: vm.view === "detail" && vm.dictationPauseReady && !vm.ready; text: "İlk cümleyi dinledim, yazmaya geç"; onClicked: backend.startDictationAfterPause() }
                     Action { visible: vm.view === "detail" && vm.category === "exam" && vm.hasExamHistory && vm.examPhase === "reading"; text: "İlk sınav kaydını incele"; onClicked: backend.openFirstExamResult() }
                     Action { visible: vm.view === "detail" && vm.category === "lesson"; text: "Bu dersi öğretmene sor"; enabled: !vm.aiBusy; onClicked: backend.tutorForLesson() }
                     Action { visible: vm.view === "detail" && vm.ready; text: "Alıştırmayı başlat"; onClicked: backend.startQuiz() }
@@ -285,7 +290,7 @@ ApplicationWindow {
                     TextArea { id: draft; visible: vm.view === "detail" && ["lesson","speaking","immersion"].indexOf(vm.category)>=0; Layout.fillWidth: true; Layout.preferredHeight: 100; placeholderText: "Kendi yanıtını yaz (isteğe bağlı)"; wrapMode: TextEdit.Wrap }
                     Button { visible: draft.visible; text: "Taslağı kaydet"; enabled: draft.text.trim().length>0; onClicked: { backend.saveDraft(draft.text) } }
                     Body { visible: vm.view === "quiz"; text: vm.progress; font.bold: true }
-                    Body { visible: vm.view === "quiz" && !vm.finished; text: vm.prompt }
+                    Body { id: quizPromptLabel; visible: vm.view === "quiz" && !vm.finished; text: vm.prompt }
                     Repeater { model: vm.view === "quiz" && !vm.finished ? vm.options : []
                         delegate: Action { required property string modelData; text: modelData; onClicked: backend.answer(modelData) }
                     }
@@ -293,7 +298,7 @@ ApplicationWindow {
                         TextField { id: answer; Layout.fillWidth: true; placeholderText: "Cevabını yaz"; onAccepted: { backend.answer(text); clear() } }
                         Button { text: "Kontrol et"; onClicked: { backend.answer(answer.text); answer.clear() } }
                     }
-                    Body { visible: vm.view === "quiz" && vm.feedback.length>0; text: vm.feedback; color: win.accent }
+                    Body { id: quizFeedbackLabel; visible: vm.view === "quiz" && vm.feedback.length>0; text: vm.feedback; color: win.accent }
                     Action { visible: vm.view === "quiz" && vm.finished; text: vm.category === "exam" && vm.examPhase === "reading" ? "Dinleme bölümüne geç" : "Bitir"; onClicked: backend.finish() }
                     Body { visible: vm.view === "profile"; text: "Öğrenci kayıtları yerel SQLite veritabanında saklanır. RC7 yedeğindeki eşleşen dersler, kelime tekrarları, kütüphane ve konuşma geçmişi ile taslaklar aktarılır. Diğer bilgiler arşivlenir." }
                     Action { visible: vm.view === "profile"; text: "RC7 JSON veya SQLite yedeğini aktar"; onClicked: importer.open() }
