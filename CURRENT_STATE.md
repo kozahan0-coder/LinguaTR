@@ -24,3 +24,5 @@ Durum satırdaki kapsam içindir. Ayrıntılı ortam ve kanıtlar [TEST_REPORT.m
 | Final kabulü | Kısmen tamamlandı | Windows kullanıcı masaüstü, saha donanımı, öğretim kalitesi ve güncel commit’ten kurucu üretimi açık. |
 
 293ac6f adayında eski kaynak profili kurulu uygulamada başarıyla sınandı. Yeni gerçek kurucu yükseltme matrisi kabul bekliyor; kayıtlar beta Student koduyla hazırlanıyor, UI etkileşimiyle üretilmiyor.
+
+RC2 ayrı dal: kurulu Qt/Controller ile canlı üç model edinimi ve yerel CPU/ses zinciri, ağsız ikinci açılış ve indirme iptalinin aktivasyon yarışına karşı koruma eklendi. Gerçek koşu bekliyor; RC1 main yükseltme kabulü bağımsız olarak açık.

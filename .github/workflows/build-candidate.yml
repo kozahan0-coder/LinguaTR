@@ -2,7 +2,7 @@ name: RC adayini uret ve sina
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, rc2-motor-acceptance]
     paths:
       - '.github/workflows/build-candidate.yml'
       - '.github/workflows/kurucular.yml'
@@ -103,15 +103,24 @@ jobs:
           retention-days: 30
           overwrite: true
   acceptance:
+    if: github.ref == 'refs/heads/main'
     needs: build
     uses: ./.github/workflows/kurucular.yml
     with:
       candidate: candidate-${{ github.sha }}
       expected_sha: ${{ github.sha }}
   upgrade:
+    if: github.ref == 'refs/heads/main'
     needs: build
     uses: ./.github/workflows/kurucular.yml
     with:
       candidate: candidate-${{ github.sha }}
       expected_sha: ${{ github.sha }}
       upgrade: true
+  motors:
+    needs: build
+    uses: ./.github/workflows/kurucular.yml
+    with:
+      candidate: candidate-${{ github.sha }}
+      expected_sha: ${{ github.sha }}
+      motors: true

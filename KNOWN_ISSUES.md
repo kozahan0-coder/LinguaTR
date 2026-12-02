@@ -13,3 +13,5 @@
 **Güvenlik kapsamı.** HTTPS ve model özetleri, ZIP üye adı/türü kontrolleri, shell yerine argüman dizisi, yedek şema doğrulaması uygulanmış. Haricen seçilen motoru çalıştırmak kullanıcı güvenine dayanır. Windows beta kurucusu imzasız. Paketli yerel kitaplıklar için güncel CVE taraması veya bağımsız sızma testi sonucu yok. Handoff hazırlığında izlenen dosyalar yaygın anahtar/token biçimleri ve hassas dosya adları için tarandı. libcurl DLL içindeki OpenSSH PEM başlangıç metni boş sonlandırılmış bir ayrıştırıcı sabitiydi. Bu kontrol tam güvenlik denetimi değildir.
 
 **Performans kapsamı.** Günlük plan için sorgular toplulaştırıldı; listeleme sayfalı. Aramada instr kullanılıyor. 37.160 kayıtta soğuk açılış p95, arama gecikmesi, model ilk yanıt süresi, RAM/VRAM ve ısıl davranış için tekrarlanabilir ölçüm yok. Sayısal hedefi donanım ve veri setiyle birlikte belirle.
+
+RC2 ayrı dalda Windows ve Linux gerçek motor kabulü hazırlanıyor; Türkçe yollar ve ağ izolasyonu runner testinde başarısız olabilir. İptal sonrası doğrulanmış dosya diskte kalabilir ama otomatik seçilmez. Gerçek koşu sonuçlanmadan sorunların çözüldüğünü varsayma.

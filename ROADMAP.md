@@ -20,6 +20,8 @@ Bunlar önerilen geliştirme ve kabul aşamalarıdır. RC1 ve RC2 çalışmalar�
 
 ## 9.0 RC2 · Öğretmen, ses, donanım ve pedagojik kabul
 
+**Paralel hazırlık:** rc2-motor-acceptance dalında kurulu motor kabul matrisi kodlandı. RC1 main yükseltme koşusu bitmeden birleştirme yapılmaz. Gerçek RC2 sonuçları bekliyor.
+
 **Amaç ve öncelik.** P1. RC1’den gelen kurulu uygulama üzerinde model ediniminden eğitim sonucuna bütün yolu kapat. Bulutta yapılamayan fiziksel gözlemleri ayrı bir saha kaydı olarak tut.
 
 | İş | Dosyalar ve uygulama | Test ve kabul |

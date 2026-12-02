@@ -1,7 +1,7 @@
 name: Masaüstü testleri
 on:
   push:
-    branches: [main]
+    branches: [main, rc2-motor-acceptance]
   pull_request:
   workflow_dispatch:
 permissions:

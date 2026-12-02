@@ -8,6 +8,10 @@ from linguatr.engine import Content,Student
 from linguatr.controller import Controller
 
 def main():
+    if len(sys.argv)==4 and sys.argv[1]=='--rc2-motor-test':
+        from linguatr.motor_acceptance import run
+        run(Path(sys.argv[3]),sys.argv[2])
+        return 0
     if len(sys.argv)==3 and sys.argv[1]=='--rc1-profile-test':
         from linguatr.continuity import verify
         verify(Path(sys.argv[2]))

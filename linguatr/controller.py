@@ -400,6 +400,10 @@ class Controller(QObject):
             if not self.download_cancel.is_set():self.download_progress=f'{n/1e6:.1f} MB'+(f' / {total/1e6:.1f} MB' if total else '')
             self.changed.emit();return
         self.download_timer.stop();self.download_busy=False
+        # A cancel after the worker publishes a verified file but before the
+        # Qt poll consumes its result must not activate a new model/engine.
+        if status in ('ok','engine') and self.download_cancel.is_set():
+            self.download_progress='İndirme iptal edildi.';self.message=self.download_progress;self.changed.emit();return
         if status=='ok':
             kind,path=result
             self.student.set(kind+'_model',path)

@@ -24,3 +24,7 @@ Aynı kaynak SHA’sı için aday üretimi, tam ZIP bütünlüğü, manifest do�
 ## RC1 yükseltme kabulü
 
 293ac6f adayının iki platformda kaynak ve paket profili testleri başarılı. Beta kurucu digest sabitlemesi, gerçek normal Qt pencere/profil açılışı, yerinde kurucu yükseltmesi, paket içi geri yükleme ve kaldırma sonrası profil karşılaştırması için iki ek kabul işi eklendi. Yeni ürün sürümü yayımlanmadı.
+
+## RC2 paralel hazırlık
+
+RC1 main kabulü korunurken ayrı dalda gerçek paketli motor zinciri testi ve geç iptal sonrası model/engine aktivasyonunu önleyen regresyon düzeltmesi eklendi. Yeni release yok.
