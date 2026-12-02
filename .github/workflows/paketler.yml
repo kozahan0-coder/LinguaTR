@@ -1,0 +1,35 @@
+name: Mevcut beta paketlerini aktar ve sına
+on:
+  push:
+    branches: [arsiv/tam-kaynak-9]
+    paths: ['depot/kurucular.json', 'depot/paketler.py', '.github/workflows/paketler.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/arsiv/tam-kaynak-9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Özgün kurucuları ve kaynak ZIP'ini doğrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python depot/paketler.py
+      - name: Özel depoda beta sürümünü yayımla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/linguatr-release"
+          gh release create v9.0-beta --repo "$GITHUB_REPOSITORY" --target f1f56f4e78f7861e0b7a56753f4e3da14fb1a781 \
+            --title 'LinguaTR 9.0 Beta' --notes 'Ubuntu 24.04 amd64 ve Windows x64 için Python ve Qt içeren kurucular. Bu dosyalar önceki bulut teslimindeki paketlerle bayt düzeyinde aynıdır. Test kapsamı ve güncel sonuçlar main dalında docs/PROJE_DURUMU.md içindedir.' \
+            --prerelease LinguaTR_9.0_Ubuntu_amd64.deb LinguaTR_9.0_Windows_Setup.exe LinguaTR_9.0_Tam_Kaynak.zip SHA256SUMS
+  installer_tests:
+    needs: publish
+    uses: kozahan0-coder/LinguaTR/.github/workflows/kurucular.yml@3e573d2f0c75694782e9e468294d5afbfabeb401
+    with:
+      tag: v9.0-beta
