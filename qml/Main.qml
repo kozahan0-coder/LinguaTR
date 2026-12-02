@@ -8,7 +8,7 @@ ApplicationWindow {
     visible: true
     width: 1150; height: 780
     minimumWidth: 760; minimumHeight: 560
-    title: "LinguaTR · 9.0 Beta"
+    title: "LinguaTR · " + vm.versionLabel
     color: "#f5f7fa"
     property var vm: backend.ui
     property color ink: "#172b3b"
@@ -44,7 +44,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillHeight: true }
                 Label { text: "Çevrimdışı çekirdek"; color: "#acd5cf"; font.pixelSize: 12 }
-                Label { text: "9.0 Beta"; color: "#acd5cf"; font.pixelSize: 12 }
+                Label { text: "9.0"; color: "#acd5cf"; font.pixelSize: 12 }
             }
         }
         ColumnLayout {
@@ -120,7 +120,8 @@ ApplicationWindow {
                         Muted { text: "SHA-256 yalnızca dosya bütünlüğünü kanıtlar. Kaynağın güvenilirliğini kontrol et; motor kurulum sırasında çalıştırılmaz." }
                         Body { text: "Donanım · " + vm.hardware.platform + " · " + vm.hardware.threads + " mantıksal işlemci · " + (vm.hardware.ram/1073741824).toFixed(1) + " GiB RAM · " + (vm.hardware.disk/1073741824).toFixed(1) + " GiB boş disk" }
                         Repeater { model: vm.view === "models" ? vm.hardware.gpus : []; delegate: Body { required property var modelData; text: modelData.vendor + " · " + modelData.device + " · " + (modelData.vram/1073741824).toFixed(1) + " GiB VRAM (0 = bilinmiyor)" } }
-                        Body { text: "Önerilen model: Qwen " + vm.hardware.recommendedModel + "B. GPU katmanı 0 = CPU. GPU desteği motor derlemesine bağlıdır." }
+                        Body { text: "Önerilen model: Qwen " + vm.hardware.recommendedModel + "B. GPU katmanı 0 = CPU. Vulkan yükleyici: " + (vm.hardware.vulkanLoader ? "var" : "yok") + ". Bu, GPU uyumluluğunun kanıtı değildir." }
+                        Muted { visible: vm.aiMetrics && vm.aiMetrics.seconds !== undefined; text: visible ? ("Son istek: " + vm.aiMetrics.seconds + " sn · ilk çıktı " + (vm.aiMetrics.firstOutput < 0 ? "yok" : vm.aiMetrics.firstOutput + " sn") + " · istenen/son GPU katmanı " + vm.aiMetrics.requestedLayers + "/" + vm.aiMetrics.usedLayers + (vm.aiMetrics.fallback ? " · CPU tekrar" : "") + (vm.aiMetrics.ok ? "" : " · başarısız")) : "" }
                         RowLayout { Layout.fillWidth: true
                             Label { text: "İş parçacığı" } SpinBox { id: threads; from: 1; to: 128; value: vm.aiThreads }
                             Label { text: "Bağlam" } ComboBox { id: ctx; model: [2048,4096,8192]; currentIndex: [2048,4096,8192].indexOf(vm.aiContext) }
@@ -266,8 +267,10 @@ ApplicationWindow {
                             Label { id: detailLabel; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: modelData; color: win.ink; font.pixelSize: 17 }
                         }
                     }
+                    Muted { visible: vm.view === "detail" && vm.audioHint.length>0; text: vm.audioHint }
+                    Action { visible: vm.view === "detail" && vm.audioSetup; text: "Piper modelini kurmak için Model Merkezi"; onClicked: backend.navigate("models") }
                     RowLayout { visible: vm.view === "detail" && vm.audio; Layout.fillWidth: true
-                        Action { text: "▶ Baştan dinle"; enabled: !vm.speechBusy; onClicked: backend.play() }
+                        Action { text: "▶ Baştan dinle"; enabled: !vm.speechBusy && !vm.audioSetup; onClicked: backend.play() }
                         Button { text: vm.paused ? "Sürdür" : "Duraklat"; enabled: vm.playing || vm.paused; onClicked: vm.paused ? backend.resumeAudio() : backend.pauseAudio() }
                     }
                     Muted { visible: vm.view === "detail" && vm.audio; text: vm.ready ? "Dinleme tamamlandı. Sorulara geçebilirsin." : "Soruları açmak için kaydı sonuna kadar dinle." }

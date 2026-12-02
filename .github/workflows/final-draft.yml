@@ -1,0 +1,72 @@
+name: Final taslak yayin hazirla
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: 'Başarılı main aday iş akışının sayısal run ID değeri'
+        required: true
+        type: string
+      expected_sha:
+        description: 'Adayın 40 karakterli main commit SHA değeri'
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.candidate_run }}
+      SHA: ${{ inputs.expected_sha }}
+    steps:
+      - name: Kabul edilmiş main SHA ve run doğrula
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_SHA" = "$SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" > "$RUNNER_TEMP/jobs.json"
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])
+          r=json.loads((p/'run.json').read_text())
+          assert r['head_sha']==os.environ['SHA'] and r['head_branch']=='main'
+          assert r['path']=='.github/workflows/build-candidate.yml'
+          assert r['status']=='completed' and r['conclusion']=='success'
+          jobs=json.loads((p/'jobs.json').read_text())['jobs']
+          assert len(jobs)==7 and all(j['conclusion']=='success' for j in jobs)
+          for group in ('acceptance','upgrade','motors'):
+              for platform in ('windows-2022','ubuntu-24.04'):
+                  assert any(j['name'].startswith(group+' /') and platform in j['name'] for j in jobs)
+          assert any(j['name']=='build' for j in jobs)
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.expected_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-${{ inputs.expected_sha }}
+          path: ${{ runner.temp }}/final-assets
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+      - name: Manifest ve yeni taslak sürüm
+        run: |
+          set -euo pipefail
+          python tools/candidate_manifest.py verify "$RUNNER_TEMP/final-assets" "$SHA"
+          test "$(python -c 'from linguatr import __version__; print(__version__)')" = 9.0.0
+          # Never update an existing release or overwrite a tag, including v9.0-beta.
+          if gh release view v9.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 1; fi
+          if git ls-remote --exit-code --tags origin refs/tags/v9.0.0 >/dev/null 2>&1; then exit 1; fi
+          gh release create v9.0.0 "$RUNNER_TEMP/final-assets/"* --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" --title "LinguaTR 9.0" --notes-file docs/FINAL_RELEASE_NOTES.md --draft
+          echo "Draft only; review before publishing."

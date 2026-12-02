@@ -1,4 +1,5 @@
 import sys, os, tempfile
+from linguatr import DISPLAY_VERSION
 from pathlib import Path
 from contextlib import nullcontext
 from PySide6.QtCore import QUrl, QStandardPaths, QLockFile, qInstallMessageHandler, QtMsgType
@@ -8,6 +9,10 @@ from linguatr.engine import Content,Student
 from linguatr.controller import Controller
 
 def main():
+    if len(sys.argv)==4 and sys.argv[1]=='--rc2-motor-test':
+        from linguatr.motor_acceptance import run
+        run(Path(sys.argv[3]),sys.argv[2])
+        return 0
     if len(sys.argv)==3 and sys.argv[1]=='--rc1-profile-test':
         from linguatr.continuity import verify
         verify(Path(sys.argv[2]))
@@ -20,7 +25,7 @@ def main():
     if smoke:
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         os.environ.setdefault('QT_QUICK_BACKEND','software')
-    app=QApplication([a for a in sys.argv if a!='--smoke-test']);app.setOrganizationName('LinguaTR');app.setApplicationName('LinguaTR9Alpha')
+    app=QApplication([a for a in sys.argv if a!='--smoke-test']);app.setOrganizationName('LinguaTR');app.setApplicationName('LinguaTR9Alpha');app.setApplicationVersion(DISPLAY_VERSION)
     root=Path(__file__).resolve().parent
     # Keep the original app identity, including packaged builds, for migration compatibility.
     data=Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
@@ -44,6 +49,8 @@ def main():
             engine=QQmlApplicationEngine();engine.rootContext().setContextProperty('backend',controller);engine.load(QUrl.fromLocalFile(str(root/'qml/Main.qml')))
             if not engine.rootObjects():return 1
             if smoke:
+                assert app.applicationVersion()==DISPLAY_VERSION
+                assert engine.rootObjects()[0].property('title')=='LinguaTR · '+DISPLAY_VERSION
                 controller.startPlacement();app.processEvents();assert controller.ui['view']=='placement'
                 controller.navigate('today');controller.nextLesson();app.processEvents();assert controller.ui['view']=='detail'
                 controller.tutorForLesson();app.processEvents()

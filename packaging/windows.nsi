@@ -1,7 +1,13 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
-Name "LinguaTR 9.0 Beta"
+Name "LinguaTR ${APP_VERSION}"
+VIProductVersion "${FILE_VERSION}"
+VIAddVersionKey "ProductName" "LinguaTR"
+VIAddVersionKey "FileDescription" "LinguaTR Setup"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileVersion" "${FILE_VERSION}"
+VIAddVersionKey "LegalCopyright" "LinguaTR Project"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\LinguaTR9"
 RequestExecutionLevel user
@@ -25,8 +31,8 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\LinguaTR 9"
   CreateShortcut "$SMPROGRAMS\LinguaTR 9\LinguaTR.lnk" "$INSTDIR\pythonw.exe" '-B "$INSTDIR\main.py"'
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\LinguaTR9Beta" "DisplayName" "LinguaTR 9.0 Beta"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\LinguaTR9Beta" "DisplayVersion" "9.0 Beta"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\LinguaTR9Beta" "DisplayName" "LinguaTR ${APP_VERSION}"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\LinguaTR9Beta" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\LinguaTR9Beta" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"

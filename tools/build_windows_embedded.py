@@ -3,10 +3,13 @@ import argparse
 import hashlib
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from linguatr import DISPLAY_VERSION, WINDOWS_FILE_VERSION
 INPUTS = {
     'python-3.12.10-embed-amd64.zip': '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3',
     'pyside6_essentials-6.12.0-cp310-abi3-win_amd64.whl': 'c9a95102aa23c1f86516a30d5a9be37552d324eee7e567eb7508973f1218cb42',
@@ -57,7 +60,7 @@ def build(cache, work, output, makensis):
     uninstall.write_text('\n'.join(lines)+'\n',encoding='utf-8-sig')
     output.parent.mkdir(parents=True,exist_ok=True)
     subprocess.run([makensis,'-V2','-DPAYLOAD='+str(payload.resolve()),'-DOUTPUT='+str(output.resolve()),
-                    '-DUNINSTALL_FILES='+str(uninstall.resolve()),str(ROOT/'packaging/windows.nsi')],check=True)
+                    '-DUNINSTALL_FILES='+str(uninstall.resolve()),'-DAPP_VERSION='+DISPLAY_VERSION,'-DFILE_VERSION='+WINDOWS_FILE_VERSION,str(ROOT/'packaging/windows.nsi')],check=True)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()

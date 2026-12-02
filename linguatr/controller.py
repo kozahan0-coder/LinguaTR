@@ -1,9 +1,12 @@
 from pathlib import Path
+from . import DISPLAY_VERSION
 import tempfile
 import uuid
 import os
 import sys
 import codecs
+import time
+import shutil
 import json
 import random
 import wave
@@ -11,7 +14,7 @@ from PySide6.QtCore import QObject, Property, Signal, Slot, QUrl, QProcess, QTim
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QAudioSource, QAudioFormat, QMediaDevices
 from .learning import Placement, daily_plan, assessment_status, record_exam, completed_lessons, exam_feedback
 from .migration import migrate_extended
-from .tutor import command, completion_text, course_note
+from .tutor import command, completion_text, course_note, process_diagnostic, retry_empty_or_crashed_cpu
 from .recording import write_pcm16, whisper_wav
 from .speech import bundled_executable, whisper_command, synthesis_command, read_transcript, validate_audio
 from .memory import ErrorMemory
@@ -19,13 +22,15 @@ from .roleplay import RoleSession
 from .models import discover, configure
 from .downloads import install_model, CATALOG
 from .installers import install_engine, audio_inventory
-from .hardware import inventory, apply_cli, cli_settings
+from .hardware import inventory, apply_cli, cli_settings, retry_on_cpu
 import threading
 import queue
 from .ai_assessment import build_request, answer_for, fingerprint, save_result, get_reviews, study_ready
 from .engine import Content, Student, Quiz, LEVELS
-from .practice import requires_audio, practice_questions
+from .practice import requires_audio, practice_questions, audio_route
+from .lesson_support import study_support
 from .backup import restore_backup
+from .native_invocation import NativeInvocation
 
 CATEGORIES={'lesson':'Kurs','vocab':'Kelime','pedagogy':'Soru bankası','question':'Eski soru bankası','model':'Kullanım modelleri','immersion':'Okuma ve dinleme','speaking':'Konuşma','exam':'Seviye değerlendirmesi','context':'Bağlam pratiği','placement':'Başlangıç taraması'}
 class Controller(QObject):
@@ -36,7 +41,7 @@ class Controller(QObject):
         self.tutor_note=""
         self.guides=json.loads((content.path.parent/'level_guides.json').read_text(encoding='utf-8'))
         self.placement=None;self.plan=[];self.minutes=student.setting("minutes",30);self.minutes=self.minutes if self.minutes in (20,30,45,60) else 30;self.refreshPlan()
-        self.ai=QProcess(self);self.ai.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels);self.ai.readyReadStandardOutput.connect(self._ai_output);self.ai.readyReadStandardError.connect(self._ai_error_output);self.ai.finished.connect(self._ai_finished);self.ai.errorOccurred.connect(self._ai_error);self.ai_timer=QTimer(self);self.ai_timer.setSingleShot(True);self.ai_timer.timeout.connect(self._ai_timeout);self.ai_text='';self.ai_err='';self.ai_busy=False;self.ai_cancelled=False;self.ai_exam=None;self.last_exam=None
+        self.ai_metrics={};self.ai_first_output=None;self.ai_started_at=0.0;self.ai_invocation=None;self.speech_invocation=None;self.ai=QProcess(self);self.ai.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels);self.ai.readyReadStandardOutput.connect(self._ai_output);self.ai.readyReadStandardError.connect(self._ai_error_output);self.ai.finished.connect(self._ai_finished);self.ai.errorOccurred.connect(self._ai_error);self.ai_timer=QTimer(self);self.ai_timer.setSingleShot(True);self.ai_timer.timeout.connect(self._ai_timeout);self.ai_text='';self.ai_err='';self.ai_busy=False;self.ai_cancelled=False;self.ai_exam=None;self.last_exam=None
         self.recorder=None;self.rec_buffer=None;self.rec_format=None;self.rec_path=None;self.rec_tmp=tempfile.TemporaryDirectory(prefix='linguatr-recording-',ignore_cleanup_errors=True);self.rec_timer=QTimer(self);self.rec_timer.setSingleShot(True);self.rec_timer.timeout.connect(self.stopRecording)
         self.role_session=None;self.memory=ErrorMemory(student);self.model_rows=[];self.hardware=inventory(student.path.parent);self.download_busy=False;self.download_progress="";self.download_queue=queue.Queue(maxsize=32);self.download_cancel=threading.Event();self.download_worker=None;self.download_timer=QTimer(self);self.download_timer.timeout.connect(self._download_poll);self.transcript="";self.speech_busy=False;self.speech_kind="";self.speech_target=None;self.speech_input=b"";self.speech_epoch=0;self.epoch=0
         self.speech=QProcess(self);self.speech.started.connect(self._speech_started);self.speech.finished.connect(self._speech_finished);self.speech.errorOccurred.connect(self._speech_error);self.speech_timer=QTimer(self);self.speech_timer.setSingleShot(True);self.speech_timer.timeout.connect(self.cancelSpeech)
@@ -47,10 +52,10 @@ class Controller(QObject):
     @Property('QVariantMap',notify=changed)
     def ui(self):
         rows,total=self.content.list(self.cat,self.level,self.query,self.offset) if self.view=='list' else ([],0)
-        r=self.record or {}; blocks=[]; prompt=''; options=[]; progress=''; audio=False; ready=False
+        r=self.record or {}; blocks=[]; prompt=''; options=[]; progress=''; audio=False; ready=False; audio_hint=''; audio_setup=False
         if self.view=='detail':
             if self.cat=='lesson':
-                blocks=[r.get('rule',''),r.get('contrast','')]+[x.get('before','')+x['answer']+x.get('after','')+'\n'+x.get('tr','') for x in r['examples'][:-2]]+[r.get('task',''),r.get('criteria','')]
+                blocks=[r.get('rule',''),r.get('contrast','')]+[x.get('before','')+x['answer']+x.get('after','')+'\n'+x.get('tr','') for x in r['examples'][:-2]]+[r.get('task',''),r.get('criteria','')]+study_support(r)
                 ready=True
             elif self.cat=='vocab':
                 blocks=[r.get('en',''),r.get('ipa','')]
@@ -63,6 +68,13 @@ class Controller(QObject):
             elif self.cat=='model':blocks=[r.get(k,'') for k in ('en','tr','type','ex','et')]
             elif self.cat=='context':
                 audio=r.get('kind') in ('dictation','dinleme');blocks=[r.get('context',''),r.get('prompt','')] if r.get('kind')!='dinleme' else ['Örnek sesi dinle; metin gizli.'];ready=not audio or self.heard
+                if r.get('kind')=='dinleme':
+                    if self.student.setting('piper_model',''):
+                        audio_hint='Yerel Piper ile ses oluşturulur; internet gerekmez.'
+                    elif os.name!='nt' and shutil.which('espeak'):
+                        audio_hint='Yerel eSpeak ile ses oluşturulur. Daha doğal ses için Piper modelini kurabilirsin.'
+                    else:
+                        audio_hint='Bu etkinlik için yerel Piper ses modeli gerekir. Model merkezinden kur.';audio_setup=True
             else:blocks=[r.get(k,'') for k in ('task','prompt','hint','q')];ready=True
         if self.view=='quiz' and self.quiz and not self.quiz.finished:
             if self.cat=='exam' and self.exam_phase=='reading':blocks=[r.get('reading','')]
@@ -74,10 +86,10 @@ class Controller(QObject):
             q=self.placement.quiz.current;prompt=q['prompt'];options=q.get('options',[]);progress=f'{LEVELS[self.placement.index]} · {self.placement.quiz.index+1}/{len(self.placement.quiz.questions)}'
         if self.view=='exam_production':blocks=['Yazma: '+r['writing'],'Konuşma: '+r['speaking'],'Bağımsız değerlendirici notu veya kendi öz değerlendirmen. Kayıt geçicidir. Whisper transkriptini kontrol et; manuel değerlendirme doğrulanmamıştır.']
         return {'tutorNote':self.tutor_note, 'bundledEngines': {k:bool(bundled_executable(n)) for k,n in [('ai','llama-cli'),('whisper','whisper-cli'),('piper','piper')]},
-                'guide': self.guides[self.level],
+                'guide': self.guides[self.level], 'versionLabel':DISPLAY_VERSION, 'audioHint':audio_hint,'audioSetup':audio_setup,
                 'lessonProgress': self.lesson_progress,
                 'examFeedback': exam_feedback(self.student,self.last_exam) if self.view=='exam_result' else [],
-                'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view=='detail' and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
+                'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'aiMetrics':self.ai_metrics,'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view=='detail' and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
     def reset(self):self.audio_mode='';self.role_session=None;self.epoch+=1;self.cancelSpeech();self.transcript="";self.discardRecording();self.player.stop();self.player.setSource(QUrl());self.audio_mode="";self.heard=False;self.record=None;self.quiz=None;self.finished=False;self.feedback='';self.message='';self.revealed=False;self.exam_phase='';self.exam_read=None;self.exam_listen=None
     @Slot(str)
     def navigate(self,view):
@@ -124,9 +136,17 @@ class Controller(QObject):
     @Slot()
     def play(self):
         if self.view!='detail' or not self.record:return
-        if self.cat=='context' and self.record.get('kind')=='dinleme':
-            self.heard=False;self._speak_text(self.record.get('context',''),not bool(self.student.setting('piper_model','')),True);return
-        p=self.content.audio_file('immersion',self.record['sourceId'],self.audio) if self.cat=='context' and self.record.get('kind')=='dictation' else self.content.audio_file(self.cat,self.rid,self.audio)
+        route,key=audio_route(self.cat,self.record,self.rid,self.exam_phase)
+        if route=='tts':
+            self.heard=False
+            fallback=not bool(self.student.setting('piper_model',''))
+            if fallback and (os.name=='nt' or not shutil.which('espeak')):
+                self.message='Bu dinleme etkinliği için Piper modelini Model Merkezi üzerinden kur.';self.changed.emit();return
+            self._speak_text(self.record['context'],fallback,True);return
+        if route!='packaged':
+            self.heard=False;self.message='Bu etkinliğin geçerli ses kaynağı yok.';self.changed.emit();return
+        category,source=key.split(':',1)
+        p=self.content.audio_file(category,source,self.audio)
         if not p:self.heard=False;self.message='Ses paketi bulunamadı. Profil ekranından audio klasörünü seç.';self.changed.emit();return
         self.heard=False;self.audio_mode='';self.player.stop();self.audio_mode="content";self.player.setSource(QUrl.fromLocalFile(str(p.resolve())));self.player.play();self.changed.emit()
     @Slot()
@@ -263,16 +283,31 @@ class Controller(QObject):
     def _start_ai(self, exe, args):
         self.ai_decoder=codecs.getincrementaldecoder('utf-8')(errors='replace')
         self.ai_program=exe
+        self.ai_started_at=time.monotonic();self.ai_first_output=None;self.ai_metrics={}
         self.ai_args=self._runtime_args(args)
         self.ai_gpu_retry=self.ai_args[self.ai_args.index('-ngl')+1]!='0'
-        self._prepare_process(self.ai, exe)
+        self.ai_requested_layers=int(self.ai_args[self.ai_args.index('-ngl')+1]);self.ai_used_fallback=False;self.ai_timed_out=False;self.ai_cpu_retried=False;self.ai_attempts=[]
+        try:
+            if os.name=='nt':
+                self.ai_invocation=NativeInvocation(self.student.path.parent,'ai',exe,self.ai_args)
+                self.ai_args=self.ai_invocation.args
+            self._prepare_process(self.ai, exe, self.ai_invocation)
+        except (OSError,ValueError) as e:
+            self._release_invocation('ai');self.ai_busy=False;self.ai_exam=None;self.message=str(e);self.changed.emit();return
         self.ai.setProgram(exe)
         self.ai.setArguments(self.ai_args)
         self.ai.start()
         self.ai_timer.start(180000)
         self.changed.emit()
 
-    def _prepare_process(self, process, program):
+    def _release_invocation(self,kind):
+        invocation=getattr(self,kind+'_invocation',None)
+        if invocation is not None:
+            setattr(self,kind+'_invocation',None)
+            try:invocation.close()
+            except OSError:pass # Windows may temporarily retain a file handle.
+
+    def _prepare_process(self, process, program, invocation=None):
         env=QProcessEnvironment.systemEnvironment()
         if env.contains('LD_LIBRARY_PATH_ORIG'):
             env.insert('LD_LIBRARY_PATH',env.value('LD_LIBRARY_PATH_ORIG'))
@@ -280,33 +315,51 @@ class Controller(QObject):
             env.remove('LD_LIBRARY_PATH')
         if os.name=='nt':
             root=Path(sys.executable).parent
-            env.insert('PATH',str(root/'PySide6')+os.pathsep+str(root)+os.pathsep+env.value('PATH'))
+            env.insert('PATH',str(Path(program).resolve().parent)+os.pathsep+str(root/'PySide6')+os.pathsep+str(root)+os.pathsep+env.value('PATH'))
         process.setProcessEnvironment(env)
-        process.setWorkingDirectory(str(Path(program).resolve().parent))
+        process.setWorkingDirectory(str(invocation.cwd if invocation else Path(program).resolve().parent))
 
     def _ai_output(self):
-        self.ai_text=(self.ai_text+self.ai_decoder.decode(bytes(self.ai.readAllStandardOutput())))[-30000:];self.changed.emit()
+        chunk=self.ai_decoder.decode(bytes(self.ai.readAllStandardOutput()))
+        if chunk.strip() and self.ai_first_output is None:self.ai_first_output=time.monotonic()-self.ai_started_at
+        self.ai_text=(self.ai_text+chunk)[-30000:];self.changed.emit()
     def _ai_error_output(self):self.ai_err=(self.ai_err+bytes(self.ai.readAllStandardError()).decode('utf-8','replace'))[-4000:]
     def _ai_finished(self,code,status):
-        self.ai_timer.stop();self.ai_busy=False;self._ai_output();self._ai_error_output()
+        self.ai_timer.stop();self._ai_output();self._ai_error_output()
         self.ai_text = completion_text(self.ai_text + self.ai_decoder.decode(b'', final=True))
-        if code and self.ai_gpu_retry and not self.ai_cancelled:
-            self.ai_gpu_retry=False
-            self.ai_args[self.ai_args.index('-ngl')+1]='0'
+        diag=process_diagnostic(code,status==QProcess.ExitStatus.NormalExit,self.ai_timed_out,self.ai_text)
+        diag['layers']=int(self.ai_args[self.ai_args.index('-ngl')+1])
+        self.ai_attempts.append(diag)
+        failed=code!=0 or not diag['normalExit'] or not diag['outputChars'] or self.ai_timed_out
+        retry=retry_on_cpu(self.ai_args,self.ai_gpu_retry,self.ai_cancelled,failed)
+        if retry is not None:
+            self.ai_gpu_retry=False;self.ai_used_fallback=True;self.ai_timed_out=False
+            self.ai_args=retry;self.ai_first_output=None
             self.ai_decoder=codecs.getincrementaldecoder('utf-8')(errors='replace')
             self.ai_text=''; self.ai_err=''; self.ai_busy=True
             self.message='GPU ile çalıştırma başarısız oldu. Aynı istek CPU ile tekrar deneniyor.'
             self.ai.setArguments(self.ai_args);self.ai.start();self.ai_timer.start(180000);self.changed.emit()
             return
-        self.message='İstek iptal edildi.' if self.ai_cancelled else ('Öğretmen yanıtı hazır; bu bir sınav puanı değildir.' if code==0 else 'Yerel model çalışmadı: '+self.ai_err[-600:])
-        if self.ai_exam and not self.ai_cancelled and code==0:
+        retry=retry_empty_or_crashed_cpu(self.ai_args,diag,self.ai_cancelled,self.ai_cpu_retried or self.ai_used_fallback) if failed else None
+        if retry is not None:
+            self.ai_cpu_retried=True;self.ai_args=retry;self.ai_first_output=None
+            self.ai_decoder=codecs.getincrementaldecoder('utf-8')(errors='replace')
+            self.ai_text='';self.ai_err='';self.message='Yerel yanıt boş veya süreç kesildi. Bir kez yeniden deneniyor.'
+            self.ai.setArguments(self.ai_args);self.ai.start();self.ai_timer.start(180000);self.changed.emit();return
+        self.ai_busy=False
+        self._release_invocation('ai')
+        self.ai_metrics={'requestedLayers':self.ai_requested_layers,'usedLayers':int(self.ai_args[self.ai_args.index('-ngl')+1]),'fallback':self.ai_used_fallback,'seconds':round(time.monotonic()-self.ai_started_at,2),'firstOutput':round(self.ai_first_output,2) if self.ai_first_output is not None else -1,'ok':not failed and not self.ai_cancelled,'cpuRetried':self.ai_cpu_retried,'attempts':self.ai_attempts.copy()}
+        self.message='İstek iptal edildi.' if self.ai_cancelled else ('Yerel model zaman sınırını aştı.' if self.ai_timed_out else ('Öğretmen yanıtı hazır; bu bir sınav puanı değildir.' if not failed else 'Yerel model çalışmadı (kod '+str(code)+', '+('normal' if diag['normalExit'] else 'kesildi')+', çıktı '+str(diag['outputChars'])+' karakter): '+(self.ai_err[-600:] or 'Boş yanıt veya süreç hatası.')))
+        if self.ai_exam and not self.ai_cancelled and not failed:
             try:save_result(self.student,*self.ai_exam,self.ai_text);self.message='AI çalışma değerlendirmesi kaydedildi; bağımsız eğitmen sonucu değildir.'
             except ValueError as e:self.message=str(e)
         self.ai_exam=None;self.changed.emit()
-    def _ai_error(self,*_):
+    def _ai_error(self,error):
+        if error!=QProcess.ProcessError.FailedToStart:return # finished handles crashes
+        self._release_invocation('ai');self.ai_exam=None
         self.ai_timer.stop();self.ai_busy=False;self.message='Yerel model başlatılamadı: '+self.ai.errorString();self.changed.emit()
     def _ai_timeout(self):
-        self.ai_cancelled=True;self.ai.kill();self.message='Yerel model zaman sınırını aştı.';self.changed.emit()
+        self.ai_timed_out=True;self.ai.kill();self.message='Yerel model zaman sınırını aştı.';self.changed.emit()
     @Slot()
     def cancelTutor(self):
         if self.ai_busy:self.ai_cancelled=True;self.ai.kill()
@@ -319,6 +372,7 @@ class Controller(QObject):
         self.cancelSpeech()
         if self.speech.state()!=QProcess.ProcessState.NotRunning:self.speech.waitForFinished(3000)
         if self.ai.state()!=QProcess.ProcessState.NotRunning:self.ai.kill();self.ai.waitForFinished(3000)
+        self._release_invocation('ai');self._release_invocation('speech')
         self.player.stop()
         self.discardRecording();self.rec_tmp.cleanup()
 
@@ -372,7 +426,7 @@ class Controller(QObject):
         from .hardware import amd_profile
         threads, context, layers=amd_profile(self.hardware)
         self.saveRuntime(threads,context,layers)
-        self.message=('AMD Vulkan için '+str(layers)+' katman seçildi. Motor hata verirse istek CPU ile tekrarlanır.'
+        self.message=('AMD Vulkan için '+str(layers)+' katman istendi (deneysel). Motor hata verirse istek bir kez CPU ile tekrarlanır.'
                       if layers else 'Bu cihazda uygun AMD VRAM bilgisi bulunamadı. CPU profili seçildi.')
         self.changed.emit()
 
@@ -400,6 +454,10 @@ class Controller(QObject):
             if not self.download_cancel.is_set():self.download_progress=f'{n/1e6:.1f} MB'+(f' / {total/1e6:.1f} MB' if total else '')
             self.changed.emit();return
         self.download_timer.stop();self.download_busy=False
+        # A cancel after the worker publishes a verified file but before the
+        # Qt poll consumes its result must not activate a new model/engine.
+        if status in ('ok','engine') and self.download_cancel.is_set():
+            self.download_progress='İndirme iptal edildi.';self.message=self.download_progress;self.changed.emit();return
         if status=='ok':
             kind,path=result
             self.student.set(kind+'_model',path)
@@ -452,7 +510,14 @@ class Controller(QObject):
     def _run_speech(self,kind,program,args,target,data=b''):
         if self.speech.state()!=QProcess.ProcessState.NotRunning:return
         self.speech_kind=kind;self.speech_target=target;self.speech_input=data;self.speech_epoch=self.epoch;self.speech_busy=True
-        self._prepare_process(self.speech,program)
+        try:
+            if os.name=='nt':
+                motor='whisper' if kind=='whisper' else ('piper' if '--model' in args else 'espeak')
+                self.speech_invocation=NativeInvocation(self.student.path.parent,motor,program,args,target)
+                args=self.speech_invocation.args
+            self._prepare_process(self.speech,program,self.speech_invocation)
+        except (OSError,ValueError) as e:
+            self._release_invocation('speech');self.speech_busy=False;self.speech_kind='';self.message=str(e);self.changed.emit();return
         self.speech.setProgram(program);self.speech.setArguments(args);self.speech.start();self.speech_timer.start(120000);self.changed.emit()
     @Slot()
     def transcribe(self):
@@ -478,16 +543,18 @@ class Controller(QObject):
     def _speech_finished(self,code,status):
         self.speech_timer.stop();self.speech_busy=False
         err=bytes(self.speech.readAllStandardError()).decode('utf-8','replace')[-500:];self.speech.readAllStandardOutput()
-        if self.speech_epoch!=self.epoch or not self.speech_kind:self.changed.emit();return
+        if self.speech_epoch!=self.epoch or not self.speech_kind:self._release_invocation('speech');self.changed.emit();return
         try:
             if code!=0:raise ValueError('Ses motoru başarısız: '+err)
+            if self.speech_invocation:self.speech_invocation.publish()
             if self.speech_kind=='whisper':self.transcript=read_transcript(self.speech_target);self.message='Transkripti kontrol et; telaffuz puanı değildir.'
             else:
                 validate_audio(self.speech_target);self.audio_mode='content' if self.speech_kind=='content_tts' else 'tts';self.player.setSource(QUrl.fromLocalFile(str(self.speech_target)));self.player.play();self.message='Örnek ses hazır.'
         except (OSError,ValueError,wave.Error,EOFError) as e:self.message=str(e)
-        self.speech_kind='';self.changed.emit()
-    def _speech_error(self,*_):
-        self.speech_timer.stop();self.speech_busy=False;self.speech_kind='';self.message='Ses motoru başlatılamadı: '+self.speech.errorString();self.changed.emit()
+        self._release_invocation('speech');self.speech_kind='';self.changed.emit()
+    def _speech_error(self,error):
+        if error!=QProcess.ProcessError.FailedToStart:return
+        self._release_invocation('speech');self.speech_timer.stop();self.speech_busy=False;self.speech_kind='';self.message='Ses motoru başlatılamadı: '+self.speech.errorString();self.changed.emit()
     @Slot()
     def cancelSpeech(self):
         active=self.speech_busy;self.speech_timer.stop();self.speech_kind='';self.speech_busy=False

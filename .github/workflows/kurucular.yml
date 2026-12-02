@@ -15,6 +15,10 @@ on:
         required: false
         type: boolean
         default: false
+      motors:
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       tag:
@@ -35,12 +39,13 @@ jobs:
           - os: windows-2022
             asset: LinguaTR_9.0_Windows_Setup.exe
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       RELEASE_TAG: ${{ inputs.tag }}
       CANDIDATE: ${{ inputs.candidate }}
       EXPECTED_SHA: ${{ inputs.expected_sha }}
       UPGRADE: ${{ inputs.upgrade }}
+      MOTORS: ${{ inputs.motors }}
       ASSET: ${{ matrix.asset }}
       QT_QUICK_BACKEND: software
     steps:
@@ -177,6 +182,16 @@ jobs:
             python tools/test_installed_upgrade.py check "$UPGRADE_PROFILE"
             /opt/linguatr/LinguaTR --rc1-profile-test "$UPGRADE_PROFILE"
           fi
+          if [ "$MOTORS" = true ]; then
+            profile="$RUNNER_TEMP/Öğrenci Deneme"
+            QT_QPA_PLATFORM=xcb xvfb-run -a /opt/linguatr/LinguaTR --rc2-motor-test download "$profile"
+            # Real network namespace without an external interface; process remains the runner user.
+            sudo unshare --net -- runuser -u "$(id -un)" -- env HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_ACTIONS=true QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /opt/linguatr/LinguaTR --rc2-motor-test reopen "$profile"
+          fi
+          if [ -n "$CANDIDATE" ]; then
+            expected=$(python -c "from linguatr import DEB_VERSION; print(DEB_VERSION)")
+            test "$(dpkg-query -W -f='${Version}' linguatr-desktop)" = "$expected"
+          fi
           sudo apt-get remove -y linguatr-desktop
           test ! -e /opt/linguatr/LinguaTR
           if [ "$UPGRADE" = true ]; then
@@ -211,8 +226,34 @@ jobs:
             & (Join-Path $dir 'python.exe') -B (Join-Path $dir 'main.py') --rc1-profile-test "$env:UPGRADE_PROFILE"
             if ($LASTEXITCODE -ne 0) { throw 'Gerçek profil yedek/geri yükleme başarısız' }
           }
+          if ($env:MOTORS -eq 'true') {
+            $profile = Join-Path $env:RUNNER_TEMP 'Öğrenci Deneme'
+            & (Join-Path $dir 'python.exe') -B (Join-Path $dir 'main.py') --rc2-motor-test download "$profile"
+            if ($LASTEXITCODE -ne 0) { throw 'RC2 canlı motor testi başarısız' }
+            # Block only the installed runtime and bundled executables, never the runner.
+            $programs = @((Join-Path $dir 'python.exe')) + @(Get-ChildItem (Join-Path $dir 'native/windows-x64') -Recurse -File -Filter '*.exe' | ForEach-Object FullName)
+            $rules = @()
+            try {
+              foreach ($program in $programs) {
+                $rule = New-NetFirewallRule -DisplayName ('LinguaTR RC2 offline ' + [guid]::NewGuid()) -Direction Outbound -Action Block -Program $program -Profile Any
+                $rules += $rule.Name
+              }
+              $active = @(Get-NetFirewallProfile | Where-Object Enabled)
+              if ($active.Count -ne 3) { throw 'Windows firewall profiles not all enabled; offline isolation unverified' }
+              & (Join-Path $dir 'python.exe') -B (Join-Path $dir 'main.py') --rc2-motor-test reopen "$profile"
+              if ($LASTEXITCODE -ne 0) { throw 'RC2 ağsız motor testi başarısız' }
+            } finally {
+              foreach ($rule in $rules) { Remove-NetFirewallRule -Name $rule }
+            }
+          }
           $registry = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/LinguaTR9Beta'
           if (!(Test-Path $registry)) { throw 'Kaldırma kaydı eksik' }
+          if ($env:CANDIDATE) {
+            $expected = python -c "from linguatr import DISPLAY_VERSION; print(DISPLAY_VERSION)"
+            if ((Get-ItemProperty $registry).DisplayVersion -ne $expected) { throw 'Kurulu sürüm kimliği uyuşmuyor' }
+            $version = python -c "from linguatr import WINDOWS_FILE_VERSION; print(WINDOWS_FILE_VERSION)"
+            if ((Get-Item (Resolve-Path $env:ASSET)).VersionInfo.FileVersion -ne $version) { throw 'EXE sürüm bilgisi uyuşmuyor' }
+          }
           $proc = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw "Kaldırıcı hata kodu $($proc.ExitCode)" }
           $until = (Get-Date).AddSeconds(45)
