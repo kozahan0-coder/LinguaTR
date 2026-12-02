@@ -23,3 +23,7 @@
 931 sesi, yerel motorları, RC7 içeriğini veya depoya aktarımı tekrar üretme. Sadece değiştirdiğin alanda regresyon varsa ilgili geçmiş kaydı aç. Eski Preview raporunun “Qt denenmedi” ifadesi o döneme aittir. Yeni test sonucuna daha eski paket kanıtını ekleme.
 
 **Teslim bütünlüğü.** Bu belgelerle birlikte aynı Git ağacında Python/QML, testler, SQLite, 931 MP3, iki platformun motorları ve derleyiciler bulunur. Özel depoya erişemeyen sohbete devir commit’inin tam ZIP’ini ekle; release sayfasındaki eski kaynak ZIP’i bu belgeleri içermez. Model ağırlıkları ilk kullanımda alınır. Geliştirici bilgisayarındaki sanal ortam, kullanıcı DB’si veya erişim anahtarı gerekmez.
+
+## RC1 aday akışı uygulaması — 2 Aralık 2026
+
+`build-candidate.yml` ve ortak kurucu kabul akışı eklendi. Güncel **tek görev**, aday iş akışının aynı SHA için build, kaynak ZIP ve iki kurulum sonucunu incelemek; eksik veya başarısız adım varsa düzeltmek. Yeşil kanıt olmadan RC1 veri sürekliliğine geçme. Actions: https://github.com/kozahan0-coder/LinguaTR/actions/workflows/build-candidate.yml . Eski beta değişmedi. İlk çalışmanın sonucu bu commit içinde henüz yok.

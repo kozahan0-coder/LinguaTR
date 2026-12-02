@@ -18,7 +18,7 @@
 | `content/`, `audio/` | curriculum.sqlite3, level_guides.json, 931 içerik özetli MP3. 1.231 ses eşlemesi bir sesin birden çok kullanımını içerir. |
 | `native/{linux-x64,windows-x64}/` | Her hedefte llama, whisper, piper ve bağımlılıkları; Linux çalıştırma izinleri gereklidir. Model ağırlıkları ayrı indirilir. |
 | `tests/`, `tools/` | Dokuz unittest modülü. Veri önkontrolü, ses doğrulaması, Qt smoke, masaüstü senaryosu, kaynak anlık görüntüsü, motor hazırlama ve kurucu üretimi. |
-| `packaging/`, `.github/workflows/` | windows.nsi yayımlanan EXE, windows.iss alternatif, launch-preview.sh eski önizleme. desktop.yml kaynak CI; kurucular.yml yayımlanan varlıkların kurulumu/kaldırılması. |
+| `packaging/`, `.github/workflows/` | windows.nsi yayımlanan EXE, windows.iss alternatif, launch-preview.sh eski önizleme. desktop.yml kaynak CI; kurucular.yml yayımlanan veya aynı çalışmadan indirilen aday varlıkların kurulumu/kaldırılması; build-candidate.yml tek SHA’dan aday üretimi; tools/candidate_manifest.py dosya ve kaynak bütünlüğü. |
 | `docs/`, kök | EGITIM, DERLEME, PROJE_DURUMU, MOTOR_DOGRULAMA; history eski kayıtlar, test-logs ham kanıt, third-party lisanslar. README_TR kullanıcı rehberi, requirements*.txt bağımlılıklar, start-* kaynak başlatıcıları, MIGRATION_REPORT.json tarihsel aktarım. |
 
 ## Kalıcılık ve eşzamanlılık

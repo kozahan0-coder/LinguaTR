@@ -32,3 +32,7 @@ Windows PE dosyaları resmi CPython ve Qt dağıtımlarından gelir. Sihirbaz, k
 ## Kaynak kaydı ve kabul testi
 
 `python tools/source_snapshot.py --full ../LinguaTR_9.0_Tam_Kaynak.zip` iki platformun motorları ve ses arşiviyle kaynak paketi oluşturur. Varsayılan biçim hafif bir kaynak kontrol noktasıdır. Genişletilmiş masaüstü testi için `python tools/test_desktop_flow.py --models MODEL_KLASORU` kullanılabilir. Bu klasörde katalogdaki 1.5B GGUF, tiny.en BIN, Lessac ONNX ve JSON dosyaları gerekir. `--live-speech-downloads` Whisper ve Piper indirme yolunu da sınar. Testler geçici öğrenci verisi kullanır.
+
+## RC1 aday CI
+
+Actions → **RC adayini uret ve sina** → Run workflow (main). Akış değişikliği main’e push edilince de başlar. İşlem tek SHA’dan DEB, EXE, tam kaynak ZIP, SOURCE_SHA ve SHA256SUMS üretir. Aday `candidate-<SHA>` adlı, 30 gün saklanan Actions artifact’idir; Releases’a yükleme yoktur. Kabul işleri aynı artifact’i indirir, bütün dosyaları ve kaynak SHA’sını doğrular, kurulu Qt smoke ve kaldırmayı çalıştırır. Başarı için build ve iki kabul işi birlikte geçmeli. Mevcut etiketi manuel test etmek için **Kurulum paketlerini sına** akışını kullan.

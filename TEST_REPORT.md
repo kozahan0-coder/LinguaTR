@@ -28,3 +28,7 @@ python tools/test_desktop_flow.py
 Qt etkileşim testi için Linux’ta Xvfb/xauth ile `QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software xvfb-run -a python tools/test_desktop_flow.py`. Model testi için yazılabilir, yalnız test girdileri içeren dizinde katalogdaki Qwen 1.5B GGUF, tiny.en BIN ve Lessac ONNX + JSON bulundur. `python tools/test_desktop_flow.py --models MODEL_DIZINI`. Canlı Whisper/Piper indirmesini ayrıca sınamak için `--live-speech-downloads` ekle. Fiziksel aygıt sonucu ayrıca kaydedilir.
 
 GitHub Actions → **Masaüstü testleri** ile kaynakları, **Kurulum paketlerini sına** ile `v9.0-beta` etiketinin yayımlanmış varlıklarını çalıştır. Kurucu iş akışı SHA256SUMS ve sabit iki dosya adını bekler. Bir adımın sonucu için işletim sistemi, commit veya etiket, run/attempt ve atlamaları kaydet.
+
+## RC1 aday üretimi — yeni kabul, henüz kanıtlanmadı
+
+Aday workflow checkout SHA’sını sabitler; ZIP içindeki izlenen dosyaların baytlarını ve çalıştırma izinlerini kontrol eder. Ayrı temiz klasörde preflight, 37.160 kayıt, unittest, 931 ses özeti ve Qt smoke çalışır. Ubuntu 24.04 build, doğrulanan Windows embed/Qt girdileri ve NSIS; aynı çalışma artifact’inden Ubuntu 24.04 ve Windows Server 2022 kurulum, Qt gezinmesi, kısayol kontrolü ve kaldırma. `SOURCE_SHA` ve dört SHA-256 girdisi her kabul işinde kontrol edilir. Gerçek run/attempt ve sonuçlar henüz kaydedilmedi; eski testler adayın kanıtı değildir. Sürüm yayımlanmaz. Windows 10/11 etkileşimli masaüstü ve fiziksel donanım kapsam dışı.

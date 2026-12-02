@@ -3,7 +3,13 @@ on:
   workflow_call:
     inputs:
       tag:
-        required: true
+        required: false
+        type: string
+      candidate:
+        required: false
+        type: string
+      expected_sha:
+        required: false
         type: string
   workflow_dispatch:
     inputs:
@@ -28,10 +34,47 @@ jobs:
     timeout-minutes: 20
     env:
       RELEASE_TAG: ${{ inputs.tag }}
+      CANDIDATE: ${{ inputs.candidate }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
       ASSET: ${{ matrix.asset }}
       QT_QUICK_BACKEND: software
     steps:
+      - name: Girdi sozlesmesi
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$CANDIDATE" ]; then
+            test -z "$RELEASE_TAG"
+            test "$EXPECTED_SHA" = "$GITHUB_SHA"
+            test "$CANDIDATE" = "candidate-$EXPECTED_SHA"
+          else
+            test -n "$RELEASE_TAG"
+            test -z "$EXPECTED_SHA"
+          fi
+      - uses: actions/checkout@v4
+        if: inputs.candidate != ''
+        with:
+          ref: ${{ inputs.expected_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: inputs.candidate != ''
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        if: inputs.candidate != ''
+        with:
+          name: ${{ inputs.candidate }}
+          path: ${{ runner.temp }}/linguatr-candidate
+      - name: Ayni calismanin adayini dogrula
+        if: inputs.candidate != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python tools/candidate_manifest.py verify "$RUNNER_TEMP/linguatr-candidate" "$EXPECTED_SHA"
+          mv "$RUNNER_TEMP/linguatr-candidate/$ASSET" .
       - name: Kurucuyu ve SHA-256 listesini indir
+        if: inputs.candidate == ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,6 +90,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y "./$ASSET" xvfb xauth
           test -f /usr/share/applications/linguatr-desktop.desktop
+          grep -Fx 'Exec=/opt/linguatr/LinguaTR' /usr/share/applications/linguatr-desktop.desktop
           QT_QPA_PLATFORM=xcb xvfb-run -a /opt/linguatr/LinguaTR --smoke-test
           sudo apt-get remove -y linguatr-desktop
           test ! -e /opt/linguatr/LinguaTR
@@ -72,5 +116,5 @@ jobs:
           $proc = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw "Kaldırıcı hata kodu $($proc.ExitCode)" }
           $until = (Get-Date).AddSeconds(45)
-          while ((Test-Path $registry) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
+          while (((Test-Path $registry) -or (Test-Path $lnk) -or (Test-Path (Join-Path $dir 'python.exe'))) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
           if ((Test-Path $registry) -or (Test-Path $lnk) -or (Test-Path (Join-Path $dir 'python.exe'))) { throw 'Kaldırma tamamlanmadı' }

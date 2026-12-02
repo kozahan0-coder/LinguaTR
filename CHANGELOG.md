@@ -12,3 +12,7 @@
 | Bu devir | Çalışan uygulama temelinin üzerine on kök devir belgesi eklendi. Yeni ürün sürümü çıkarılmadı. |
 
 Eski doğrulama sınırlarını güncel durumla karıştırmamak için [Preview 6 kaydı](docs/history/PREVIEW6.md), [RC7 aktarım ölçümleri](MIGRATION_REPORT.json), [tarihli proje raporu](docs/PROJE_DURUMU.md) ve [Git geçmişi](https://github.com/kozahan0-coder/LinguaTR/commits/main/) birlikte kullanılabilir. Geçmiş ZIP’ten yeniden geliştirmeye başlamak son Windows düzeltmelerini kaybettirir.
+
+## RC1 aday altyapısı (2 Aralık)
+
+Aynı kaynak SHA’sı için aday üretimi, tam ZIP bütünlüğü, manifest doğrulama ve ortak kurucu testleri eklendi. Yayımlanmış beta dosyaları ve uygulama kodu değiştirilmedi. CI sonucu beklemede.

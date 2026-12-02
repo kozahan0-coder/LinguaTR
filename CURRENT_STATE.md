@@ -20,5 +20,5 @@ Durum satırdaki kapsam içindir. Ayrıntılı ortam ve kanıtlar [TEST_REPORT.m
 | Kesilmiş model indirmesini kaldığı bayttan sürdürme | Henüz geliştirilmedi | Yeniden deneme mevcut dosyayı doğrular veya baştan indirir. |
 | Büyük eski JSON dosyasında okuma öncesi boyut koruması | Hatalı | Student.import_legacy önce dosyayı belleğe alır, sonra 8.000.000 bayt sınırına bakar. Kaynak incelemesi; bellek tükenmesi testi yapılmadı. |
 | Yayımlanan bağımsız DEB ve EXE | Tamamlandı ve doğrulandı | Hash, kurulum, kurulu Qt ve kaldırma gerçek hedef işletim sistemlerinde geçti. Windows testi Server 2022. |
-| Güncel kaynaktan iki kurucuyu birlikte üreten CI | Henüz geliştirilmedi | Kaynak CI ve var olan release kurucularının testi ayrı mevcut. |
+| Güncel kaynaktan iki kurucuyu birlikte üreten CI | Uygulandı; kabul bekliyor | build-candidate.yml aynı SHA’dan DEB, EXE, tam kaynak ZIP, SOURCE_SHA ve SHA256SUMS üretir; ortak kabul işleri aynı artifact’i doğrular. Gerçek koşu kanıtı gerekli. |
 | Final kabulü | Kısmen tamamlandı | Windows kullanıcı masaüstü, saha donanımı, öğretim kalitesi ve güncel commit’ten kurucu üretimi açık. |
