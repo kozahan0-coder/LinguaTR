@@ -1,0 +1,4 @@
+# Keep shipped curriculum, media and native engine files byte-identical on checkout.
+content/*.sqlite3 -text
+audio/** -text
+native/** -text

@@ -1,0 +1,38 @@
+name: Tam kaynak arşivini Git ağacına aktar
+on:
+  push:
+    branches: [arsiv/tam-kaynak-9]
+    paths: ['paket/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.ref == 'refs/heads/arsiv/tam-kaynak-9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Arşiv ve kaynak ağacını doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/LinguaTR_9.0_Tam_Kaynak.zip"
+          cat paket/part-* > "$archive"
+          echo "4cdd6833a4ea907eed141e54c585b786049518b281ddeb1d63516beb64489d3a  $archive" | sha256sum --check
+          git fetch origin main
+          test "$(git rev-parse FETCH_HEAD)" = ec87037c90d630a05058efd2b59e7550d94847f1
+          tree_dir="$RUNNER_TEMP/linguatr-main"
+          git worktree add --detach "$tree_dir" FETCH_HEAD
+          unzip -q "$archive" -d "$tree_dir"
+          cp depot/README.md "$tree_dir/README.md"
+          cp depot/gitignore "$tree_dir/.gitignore"
+          cp depot/gitattributes "$tree_dir/.gitattributes"
+          cp depot/source_snapshot.py "$tree_dir/tools/source_snapshot.py"
+          cd "$tree_dir"
+          git -c core.autocrlf=false add -A
+          test "$(git write-tree)" = 3c64408504a1b06044a089ba1a67b32d4dde2a76
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Import LinguaTR 9.0 Beta application, curriculum, audio and bundled engines"
+          git push origin HEAD:refs/heads/aktarim/kaynak-9
