@@ -11,6 +11,10 @@ on:
       expected_sha:
         required: false
         type: string
+      upgrade:
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       tag:
@@ -31,11 +35,12 @@ jobs:
           - os: windows-2022
             asset: LinguaTR_9.0_Windows_Setup.exe
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       RELEASE_TAG: ${{ inputs.tag }}
       CANDIDATE: ${{ inputs.candidate }}
       EXPECTED_SHA: ${{ inputs.expected_sha }}
+      UPGRADE: ${{ inputs.upgrade }}
       ASSET: ${{ matrix.asset }}
       QT_QUICK_BACKEND: software
     steps:
@@ -76,7 +81,7 @@ jobs:
       - uses: actions/checkout@v4
         if: inputs.candidate != ''
         with:
-          ref: 84e79cd83d66ed4d7f03ab2b649158173863f4b5
+          ref: f1f56f4e78f7861e0b7a56753f4e3da14fb1a781
           path: previous-source
           persist-credentials: false
           sparse-checkout: linguatr
@@ -98,20 +103,85 @@ jobs:
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --pattern SHA256SUMS
           awk -v asset="$ASSET" '$2 == asset {print; n++} END {if (n != 1) exit 1}' SHA256SUMS > check.txt
           sha256sum --check check.txt
+      - name: Yayımlanmış beta kurucusunu sabit özetle indir
+        if: inputs.upgrade
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir previous-installer
+          gh release download v9.0-beta --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir previous-installer
+          case "$ASSET" in
+            *.deb) expected=257f14e89cd07f697ce78102b1f15d3836a7abfd7e41b7294e2b2baf2321982e ;;
+            *.exe) expected=30e809642a55ebbc5e77a5d703239a6a7d08751dbc91c74ff5644ac43e452e7e ;;
+            *) exit 1 ;;
+          esac
+          printf '%s  %s\n' "$expected" "previous-installer/$ASSET" | sha256sum -c -
+      - name: Ubuntu eski beta normal açılış ve gerçek profil hazırlığı
+        if: inputs.upgrade && runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y "./previous-installer/$ASSET" xvfb xauth xdotool openbox
+          export XDG_DATA_HOME="$RUNNER_TEMP/upgrade-data"
+          profile="$XDG_DATA_HOME/LinguaTR/LinguaTR9Alpha"
+          test ! -e "$profile"
+          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x900x24" python tools/test_installed_upgrade.py launch "$profile" /opt/linguatr/LinguaTR
+          python tools/test_installed_upgrade.py seed "$profile"
+          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x900x24" python tools/test_installed_upgrade.py launch "$profile" /opt/linguatr/LinguaTR
+          python tools/test_installed_upgrade.py check "$profile"
+          echo "XDG_DATA_HOME=$XDG_DATA_HOME" >> "$GITHUB_ENV"
+          echo "UPGRADE_PROFILE=$profile" >> "$GITHUB_ENV"
+      - name: Windows eski beta normal açılış ve gerçek profil hazırlığı
+        if: inputs.upgrade && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: windows
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Start-Process -FilePath (Resolve-Path "previous-installer/$env:ASSET") -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Eski kurucu başarısız' }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs/LinguaTR9'
+          $exe = Join-Path $dir 'pythonw.exe'
+          $entry = Join-Path $dir 'main.py'
+          $profile = & (Join-Path $dir 'python.exe') -B -c "from PySide6.QtCore import QCoreApplication,QStandardPaths; app=QCoreApplication([]); app.setOrganizationName('LinguaTR'); app.setApplicationName('LinguaTR9Alpha'); print(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))"
+          if ($LASTEXITCODE -ne 0 -or !$profile -or (Test-Path $profile)) { throw 'Beklenmeyen eski profil' }
+          python tools/test_installed_upgrade.py launch "$profile" "$exe" -B "$entry"
+          if ($LASTEXITCODE -ne 0) { throw 'Eski Qt açılışı başarısız' }
+          python tools/test_installed_upgrade.py seed "$profile"
+          if ($LASTEXITCODE -ne 0) { throw 'Anonim profil hazırlanamadı' }
+          python tools/test_installed_upgrade.py launch "$profile" "$exe" -B "$entry"
+          if ($LASTEXITCODE -ne 0) { throw 'Eski profil açılışı başarısız' }
+          python tools/test_installed_upgrade.py check "$profile"
+          if ($LASTEXITCODE -ne 0) { throw 'Eski profil değişti' }
+          "UPGRADE_PROFILE=$profile" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Ubuntu kurulumu, X11 üzerinden Qt ve kaldırma
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y "./$ASSET" xvfb xauth
+          if [ "$UPGRADE" = true ]; then
+            sudo dpkg -i "./$ASSET"
+          else
+            sudo apt-get install -y "./$ASSET" xvfb xauth
+          fi
           test -f /usr/share/applications/linguatr-desktop.desktop
           grep -Fx 'Exec=/opt/linguatr/LinguaTR' /usr/share/applications/linguatr-desktop.desktop
           QT_QPA_PLATFORM=xcb xvfb-run -a /opt/linguatr/LinguaTR --smoke-test
           if [ -n "$CANDIDATE" ]; then
             /opt/linguatr/LinguaTR --rc1-profile-test "$RUNNER_TEMP/linguatr-profile"
           fi
+          if [ "$UPGRADE" = true ]; then
+            QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x900x24" python tools/test_installed_upgrade.py launch "$UPGRADE_PROFILE" /opt/linguatr/LinguaTR
+            python tools/test_installed_upgrade.py check "$UPGRADE_PROFILE"
+            /opt/linguatr/LinguaTR --rc1-profile-test "$UPGRADE_PROFILE"
+          fi
           sudo apt-get remove -y linguatr-desktop
           test ! -e /opt/linguatr/LinguaTR
+          if [ "$UPGRADE" = true ]; then
+            python tools/test_installed_upgrade.py check "$UPGRADE_PROFILE"
+          fi
       - name: Windows kurulumu, Başlat kısayolu, Qt ve kaldırma
         if: runner.os == 'Windows'
         shell: pwsh
@@ -133,6 +203,14 @@ jobs:
             & (Join-Path $dir 'python.exe') -B (Join-Path $dir 'main.py') --rc1-profile-test (Join-Path $env:RUNNER_TEMP 'linguatr-profile')
             if ($LASTEXITCODE -ne 0) { throw 'RC1 profil sürekliliği başarısız' }
           }
+          if ($env:UPGRADE -eq 'true') {
+            python tools/test_installed_upgrade.py launch "$env:UPGRADE_PROFILE" (Join-Path $dir 'pythonw.exe') -B (Join-Path $dir 'main.py')
+            if ($LASTEXITCODE -ne 0) { throw 'Yükseltme sonrası Qt açılışı başarısız' }
+            python tools/test_installed_upgrade.py check "$env:UPGRADE_PROFILE"
+            if ($LASTEXITCODE -ne 0) { throw 'Yükseltme sonrası profil değişti' }
+            & (Join-Path $dir 'python.exe') -B (Join-Path $dir 'main.py') --rc1-profile-test "$env:UPGRADE_PROFILE"
+            if ($LASTEXITCODE -ne 0) { throw 'Gerçek profil yedek/geri yükleme başarısız' }
+          }
           $registry = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/LinguaTR9Beta'
           if (!(Test-Path $registry)) { throw 'Kaldırma kaydı eksik' }
           $proc = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
@@ -140,3 +218,7 @@ jobs:
           $until = (Get-Date).AddSeconds(45)
           while (((Test-Path $registry) -or (Test-Path $lnk) -or (Test-Path (Join-Path $dir 'python.exe'))) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
           if ((Test-Path $registry) -or (Test-Path $lnk) -or (Test-Path (Join-Path $dir 'python.exe'))) { throw 'Kaldırma tamamlanmadı' }
+          if ($env:UPGRADE -eq 'true') {
+            python tools/test_installed_upgrade.py check "$env:UPGRADE_PROFILE"
+            if ($LASTEXITCODE -ne 0) { throw 'Kaldırma sonrası profil değişti' }
+          }

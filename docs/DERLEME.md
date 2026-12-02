@@ -36,3 +36,5 @@ Windows PE dosyaları resmi CPython ve Qt dağıtımlarından gelir. Sihirbaz, k
 ## RC1 aday CI
 
 Actions → **RC adayini uret ve sina** → Run workflow (main). Akış değişikliği main’e push edilince de başlar. İşlem tek SHA’dan DEB, EXE, tam kaynak ZIP, SOURCE_SHA ve SHA256SUMS üretir. Aday `candidate-<SHA>` adlı, 30 gün saklanan Actions artifact’idir; Releases’a yükleme yoktur. Kabul işleri aynı artifact’i indirir, bütün dosyaları ve kaynak SHA’sını doğrular, kurulu Qt smoke ve kaldırmayı çalıştırır. Başarı için build ve iki kabul işi birlikte geçmeli. Mevcut etiketi manuel test etmek için **Kurulum paketlerini sına** akışını kullan.
+
+RC1 aday akışı iki temiz kurulum işine ek olarak iki yerinde yükseltme işi çalıştırır. Önce yayımlanmış beta kurucusunun sabit hash'i doğrulanır; normal pencere ile gerçek anonim profil oluşturulur, beta Student kodu kayıtları ekler. Aday aynı kurulum konumuna kurulur (Linux dpkg ile aynı sürümün yeniden kurulumu), normal pencere ve yedek geri yükleme sınanır; kaldırmadan sonra profil satırları tekrar karşılaştırılır. Testler yalnız disposable Actions runner içindir.

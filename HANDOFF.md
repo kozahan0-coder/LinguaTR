@@ -31,3 +31,7 @@
 ## RC1 veri sürekliliği — 2 Aralık 2026
 
 Önceki aday `84e79cd83d66ed4d7f03ab2b649158173863f4b5` [run 46797241716](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46797241716) başarıyla tamamlandı. Yeni çalışma sınırlı RC7 okuma, tek işlemde aktarım, diskte yedek hazırlama ve eski kaynakla üretilen anonim profilin kurulu adayda kontrolünü ekledi. **Tek sonraki görev:** yeni SHA için kaynak CI ve iki aday kabul işini doğrula; başarıdan sonra gerçek eski kurucu ile aynı profil yükseltme açığını değerlendir, ardından RC2. Eski kaynak fixture gerçek eski GUI etkileşimi değildir. Yeni aday sonuçları henüz yok.
+
+## RC1 gerçek kurucu yükseltmesi — 2 Aralık
+
+293ac6f84158088dcdfda62ee34b701c4fee8ae2 adayının kaynak ve iki kurulu profil kabulü başarılı (46798115889, artifact 15565615171). Yeni akış, sabit digest'li yayımlanmış beta kurucusunu önce kurar, normal Qt penceresi ve gerçek QStandardPaths profili oluşturur, beta Student koduyla anonim gerçek müfredat kimlikli kayıtlar ekler. Adayı eski kurulum üzerine kurar, normal Qt açılışı, kayıt karşılaştırması, yedek/geri yükleme ve kaldırma sonrası veri korunmasını sınar. Eski ders/tekrar/taslak kayıtları UI tıklamasıyla değil eski kodla hazırlanır; gerçek kurucu ve pencere testi ayrı kanıttır. **Tek sonraki görev:** yeni SHA için clean ve upgrade matrislerini doğrula; hata varsa gider, ardından RC2 yerel motor zinciri. Windows 10/11 ve fiziksel cihaz kabulü açık.

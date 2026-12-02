@@ -40,3 +40,7 @@ SHA 84e79cd83d66ed4d7f03ab2b649158173863f4b5, run 46797241716: build başarılı
 ## RC1 veri sürekliliği — yeni kabul bekleniyor
 
 13 yeni regresyon testi: JSON sınırı, SQLite TEXT/BLOB, yanlış hash, geçersiz veri, işlem geri alma, diskte hazırlama, WAL mantıksal boyutu ve hardlink. Kurulu adayda önceki SHA'nın gerçek Student koduyla oluşturulan anonim profil, ders/tekrar/taslak/ayar karşılaştırması, yedek/geri yükleme ve geri alma dosyası. Bu senaryo eski kurucu ile UI yükseltmesi değil. Yeni SHA için run ve sonuçlar henüz yok.
+
+## RC1 veri sürekliliği kabulü — doğrulandı
+
+293ac6f84158088dcdfda62ee34b701c4fee8ae2: kaynak run 46798115965 Ubuntu 97/97, Windows 95 geçti/2 platform atlaması; 13 yeni test iki platformda geçti. Aday run 46798115889 build ve iki kurulu kabul başarılı. Qt xcb/windows, anonim eski-source profil sürekliliği ve kaldırma geçti. Artifact 15565615171, digest e824ff0d9873fde01aa0456511894a96aa31e4a4a9f65fb1cb21cffc11839a95. Yeni yükseltme akışında eski beta sabit SHA-256 ile indirilir; eski normal Qt penceresi gerçek profili oluşturur, eski Student kodu anonim kayıtları ekler; aynı konuma aday kurulur ve normal pencere, kayıtlar, paket içi geri yükleme, kaldırma sonrası profil doğrulanır. Yeni dört kabul işi henüz doğrulanmadı. Fiziksel Windows masaüstü ve UI üzerinden ders/tekrar/taslak oluşturma kapsam dışı.

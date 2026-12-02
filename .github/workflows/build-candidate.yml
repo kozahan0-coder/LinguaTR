@@ -108,3 +108,10 @@ jobs:
     with:
       candidate: candidate-${{ github.sha }}
       expected_sha: ${{ github.sha }}
+  upgrade:
+    needs: build
+    uses: ./.github/workflows/kurucular.yml
+    with:
+      candidate: candidate-${{ github.sha }}
+      expected_sha: ${{ github.sha }}
+      upgrade: true
