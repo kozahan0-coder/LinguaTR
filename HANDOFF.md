@@ -1,0 +1,25 @@
+# LinguaTR · Geliştirmeyi buradan devral
+
+**Kesin bırakılan nokta.** 2 Aralık 2026’da özel depodaki `main` ve `v9.0-beta` doğrulandı. Uygulama tabanı `dcee81512f673ef6fc641974d39483dc01c20d4a`. Bu tabanda iki işletim sisteminde kaynak testleri geçti. Yayımlanan beta kurucuları da kuruldu ve kaldırıldı. Ancak bu kurucular daha eski etiketin baytlarıdır. Devir commit’inin yaptığı iş dokümantasyondur. Sonraki somut iş tam kaynak commit’inden **yeni aday** kurucularını otomatik üretmek ve aynı dosyaları test etmektir.
+
+## İlk on dakika
+
+1. Bu dosya ile [AGENTS.md](AGENTS.md) ve [ROADMAP.md içindeki RC1](ROADMAP.md) bölümünü oku. Depoya erişebiliyorsan `main` başını ve bu devirden sonraki commit’leri kontrol et. ZIP’le çalışıyorsan arşivin geldiği commit’i kaydet.
+2. [CURRENT_STATE.md](CURRENT_STATE.md) matrisinde üstlendiğin satırı bul. [TEST_REPORT.md](TEST_REPORT.md) içinde o satırın hangi işletim sisteminde, kaynakta mı kurulu pakette mi ve hangi girdiyle sınandığını kontrol et.
+3. İlk görev için `.github/workflows/desktop.yml`, `.github/workflows/kurucular.yml`, `tools/build_desktop.py`, `tools/build_deb.py`, `tools/build_windows_embedded.py`, `packaging/windows.nsi` ve `docs/DERLEME.md` oku. Beklenen iş: üretim ve kabulü tek kaynak SHA’sına bağlayan bir RC adayı. Mevcut kurucu testleri yayımlanmış varlık bekliyor.
+4. Erişimin olan bulut ortamında dalı veya arşivi aç. `python tools/preflight.py` ile doğru müfredatı doğrula; gerekli bağımlılıklar [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) içinde. RC1 değişikliğini yap, çıktıları dene ve run/commit/özetleri yaz. Sohbet ortamı çalıştırma veya yazma sunmuyorsa dosya bazlı uygulanabilir değişikliği hazırla ve hangi testlerin beklediğini belirt.
+
+## Soruya göre tek dosya seç
+
+| Gereksinim | Önce oku |
+|---|---|
+| Sürümler, donanım, kurulum veya paketleme komutları | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) |
+| Veri/Qt/AI sınırı veya değişikliğin komşu modülleri | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Sorun, performans, güvenlik, doğrulama açığı | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
+| Önceki tercihin gerekçesi ve eski başarısızlık | [CHANGELOG.md](CHANGELOG.md) |
+| Sınav geçiş eşikleri ve üretim kanıtları | [Eğitim sözleşmesi](docs/EGITIM.md) |
+| Yeni sohbet için kopyalanabilir başlangıç | [RESUME_PROMPT.md](RESUME_PROMPT.md) |
+
+931 sesi, yerel motorları, RC7 içeriğini veya depoya aktarımı tekrar üretme. Sadece değiştirdiğin alanda regresyon varsa ilgili geçmiş kaydı aç. Eski Preview raporunun “Qt denenmedi” ifadesi o döneme aittir. Yeni test sonucuna daha eski paket kanıtını ekleme.
+
+**Teslim bütünlüğü.** Bu belgelerle birlikte aynı Git ağacında Python/QML, testler, SQLite, 931 MP3, iki platformun motorları ve derleyiciler bulunur. Özel depoya erişemeyen sohbete devir commit’inin tam ZIP’ini ekle; release sayfasındaki eski kaynak ZIP’i bu belgeleri içermez. Model ağırlıkları ilk kullanımda alınır. Geliştirici bilgisayarındaki sanal ortam, kullanıcı DB’si veya erişim anahtarı gerekmez.

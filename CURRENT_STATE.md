@@ -1,0 +1,24 @@
+# Özellik matrisi · 2 Aralık 2026
+
+Durum satırdaki kapsam içindir. Ayrıntılı ortam ve kanıtlar [TEST_REPORT.md](TEST_REPORT.md), açık işlerin etkisi [KNOWN_ISSUES.md](KNOWN_ISSUES.md) içindedir.
+
+| Özellik / kapsam | Durum | Kanıt veya eksik halka |
+|---|---|---|
+| Kaynaktan gerçek Qt masaüstü, giriş ve gezinme | Tamamlandı ve doğrulandı | Ubuntu ve Windows CI, QML bağlama ve ders tamamlama kontrolleri. |
+| A0–B2 müfredatı ve özgün ders sesleri | Tamamlandı ve doğrulandı | 37.160 kayıt, 939 ders, 931/931 SHA-256. Beş seviyede altışar sınav formu. |
+| Yerleştirme, günlük plan, aralıklı tekrar, taslak ve hata defteri | Tamamlandı ve doğrulandı | Veri ve akış testleri; kullanıcı öğrenme kazanımı ayrıca ölçülmedi. |
+| Beceri bazlı seviye sonu ve eksik kanıtta geçişi önleme | Tamamlandı ve doğrulandı | İlk denemeye dayalı kural testleri; her seviyede bir form Qt üzerinden. |
+| Rol çalışması ve soru üretimi | Tamamlandı ve doğrulandı | 151 rol diyaloğu için iki taraf; cevap anahtarlı veri testi. |
+| RC7 ilerleme aktarımı, SQLite yedeği ve geri yükleme | Tamamlandı ve doğrulandı | Test verisiyle aktarım, yinelenme, geri alma, hatalı şema ve puan. |
+| Tek örnek kilidi ve geri yükleme onay penceresinin kullanıcı etkileşimi | Tamamlandı ancak doğrulanmadı | QLockFile ve QML akışı var. İki gerçek uygulama örneği ve geri yükleme diyaloğu için uçtan uca kabul kaydı yok. |
+| Linux yerel AI, Whisper, Piper ve katalog | Tamamlandı ve doğrulandı | 1.5B Qt cevabı, 3B CPU örneği, gerçek Piper → Whisper, canlı ses modelleri indirimi. |
+| Windows’ta paketlenmiş motorlarla uçtan uca çıkarım ve ağdan model edinimi | Tamamlandı ancak doğrulanmadı | Motorlar ve ortak çağrı kodu mevcut. Kurucunun Qt testi çıkarımı başlatmaz. |
+| Kişisel kayıt, dönüştürme ve transkript | Kısmen tamamlandı | PCM ve sentezlenmiş örnek geçti. Fiziksel mikrofon, sürücü izinleri, insan sesi doğruluğu açık. |
+| AI yazma/konuşma önerisi ve pedagojik kalite | Kısmen tamamlandı | Alıntı ve dört ölçüt ayrıştırılıyor. Küçük model örneğinde dil ve gerekçe hataları var. Dış değerlendirici kalibrasyonu eksik. |
+| Ubuntu AMD profili ve CPU geri dönüşü | Kısmen tamamlandı | Profil eşikleri yazılım testinde. Fiziksel Radeon’da hızlanma ve sürücü uyumu ölçülmedi. |
+| Windows GPU envanteri | Henüz geliştirilmedi | GPU sorgusu Linux DRM dizinine dayanıyor. Windows RAM sorgusu ayrı uygulanmış. |
+| Kesilmiş model indirmesini kaldığı bayttan sürdürme | Henüz geliştirilmedi | Yeniden deneme mevcut dosyayı doğrular veya baştan indirir. |
+| Büyük eski JSON dosyasında okuma öncesi boyut koruması | Hatalı | Student.import_legacy önce dosyayı belleğe alır, sonra 8.000.000 bayt sınırına bakar. Kaynak incelemesi; bellek tükenmesi testi yapılmadı. |
+| Yayımlanan bağımsız DEB ve EXE | Tamamlandı ve doğrulandı | Hash, kurulum, kurulu Qt ve kaldırma gerçek hedef işletim sistemlerinde geçti. Windows testi Server 2022. |
+| Güncel kaynaktan iki kurucuyu birlikte üreten CI | Henüz geliştirilmedi | Kaynak CI ve var olan release kurucularının testi ayrı mevcut. |
+| Final kabulü | Kısmen tamamlandı | Windows kullanıcı masaüstü, saha donanımı, öğretim kalitesi ve güncel commit’ten kurucu üretimi açık. |

@@ -1,0 +1,41 @@
+# 9.0 Beta’dan kararlı sürüme
+
+Bunlar önerilen geliştirme ve kabul aşamalarıdır. RC1 ve RC2 çalışmaları aynı aday dalda yürüyebilir; her düzeltme için ayrı kurucu yayımlanması gerekmez. P0 dağıtımı veya güvenilirliği engeller, P1 temel kullanıcı deneyimini etkiler, P2 ölçümle önceliklendirilir.
+
+## 9.0 RC1 · Aynı kaynaktan güvenilir kurucu ve veri sürekliliği
+
+**Amaç ve öncelik.** P0. Bir Git commit’i, iki bağımsız kurucu, bir tam kaynak arşivi ve tekrarlanabilir kabul kaydı elde et. Adayı kullanıcıya ulaştırmadan önce eski öğrencinin ilerlemesini koruduğunu göster.
+
+| İş | Dosyalar ve uygulama | Test ve kabul |
+|---|---|---|
+| İlk görev: aday üretimi | Yeni `.github/workflows/build-candidate.yml`; mevcut `tools/build_desktop.py`, `build_deb.py`, `build_windows_embedded.py`, `packaging/windows.nsi`. Elle başlatılan işte tek Git SHA checkout et. Ubuntu 24.04 üzerinde DEB; doğrulanmış Windows embed/wheel önbelleği ve NSIS ile EXE üret. `source_snapshot.py --full` çıktısını repo dışına yaz. | İki paketi, kaynak ZIP’ini, SHA256SUMS’u ve kaynak SHA’sını aynı çalışmanın aday varlıkları olarak sakla. Her çıktının varlığı, özetleri ve kaynak commit’i eşleşsin. Başarısız iş otomatik yayın yapmasın. |
+| Adayı kurarak test | `.github/workflows/kurucular.yml` içindeki kurulum adımlarını etiketli dağıtım ve CI adayı için ortak kullan; güncel akış yalnız Releases’tan indiriyor. `desktop.yml` hızlı kaynak testini sürdürsün. | Kurucu işine bağımlı Ubuntu/Windows işleri aynı çalışma çıktısını indirsin; DEB/EXE kur, Qt gezinmesi yap, kısayol/giriş ve kaldırmayı doğrula. Yüklü geliştirici Python’una başvurmadan paket içinden çalıştır. |
+| İlerleme ve girdi sınırları | `linguatr/engine.py`, `migration.py`, `backup.py`, ilgili tests. RC7 için boyutu bellek tahsisinden önce sınırla; eski snapshot ve bugünkü DB için küçük anonim fixture kullan. Şema kontrolü ve geri alma yedeğini koru. | Eski sürümde ders, tekrar ve taslak oluştur → yeni paketle aynı profile aç → değerleri karşılaştır → yedekle ve geri yükle. Hatalı/aşırı büyük dosyada mevcut öğrenci verisi değişmesin. |
+
+**Bağımlılıklar ve riskler.** GitHub Actions, Linux Qt sistem kitaplıkları, dpkg-deb, NSIS, resmi dört Windows girdisi. Runner disk alanı, PyInstaller’ın Qt eklenti seçimi, paket adlarının CI ile uyuşması ve Windows geçici dosya kilitleri. Build cache’i giriş hash’leriyle doğrula. Var olan beta etiketini test adayı olarak yeniden kullanma.
+
+**Çıkış.** Aynı aday için iki kurulum işi ve kaynak testleri yeşil; eski ilerlemenin korunduğu kayıt var; her atlama gerekçeli. Tam kaynak ZIP’i temiz bir klasörde açılıp preflight ve smoke geçirir.
+
+## 9.0 RC2 · Öğretmen, ses, donanım ve pedagojik kabul
+
+**Amaç ve öncelik.** P1. RC1’den gelen kurulu uygulama üzerinde model ediniminden eğitim sonucuna bütün yolu kapat. Bulutta yapılamayan fiziksel gözlemleri ayrı bir saha kaydı olarak tut.
+
+| İş | Dosyalar ve uygulama | Test ve kabul |
+|---|---|---|
+| Yerel motor zinciri | `downloads.py`, `speech.py`, `recording.py`, `controller.py`, `tools/test_desktop_flow.py`. Windows’ta kurulu motorların DLL yollarını ve Türkçe/boşluklu kullanıcı yollarını kontrol et. Hata varsa gerçek komutun stderr ve dönüş kodunu kişisel veri içermeden kaydet. | Temiz profil → model merkezi → doğrulanmış Whisper/Piper/Qwen → gerçek öğretmen cevabı ve Piper→Whisper cümlesi → ağsız ikinci açılış. İptal, düşük disk, yanlış hash ve yeniden denemede bozuk model etkinleşmemeli. |
+| AMD, ses aygıtı, gecikme | `hardware.py`, `controller.py`, `qml/Main.qml`. Windows GPU envanterini platforma uygun yöntemle ekle; aynı model ve istemde CPU ve Vulkan profillerini kıyasla. | Ubuntu/Radeon cihaz ve sürücü adı, VRAM, ilk yanıt süresi ve başarısız GPU sonrası tek CPU denemesi kaydedilsin. Mikrofon izni reddi, aygıt yok/var, kullanıcı sesi ve yeniden dinleme sonuçları ayrı yazılsın. Fiziksel cihaz yoksa ilgili kabul açık kalsın. |
+| Müfredat ve değerlendirme | `content/level_guides.json`, `learning.py`, `practice.py`, `ai_assessment.py`, `tutor.py`, `docs/EGITIM.md`. Önce mevcut altı form/düzey için örneklem çıkar. Öğretmen, Türkçe açıklamayı, İngilizce örneği, doğru cevabın tekliğini ve üretim görevini bağımsız incelesin. Hata varsa kimlikleri koruyan veri değişikliği ve regresyon testi ekle. | Beş düzeyin her birinde okuma/dinleme/yazma/konuşma ve en az bir sınırda geçiş ile kalış örneği; eksik kanıt/tekrar/değişen transkript eski kuralları korur. Eğitimci uyuşmazlıkları ve AI dil hataları kaydedilip kritik yanlışlar giderilir. |
+
+**Bağımlılıklar ve riskler.** RC1 paketleri, sabit modeller, disk/ağ bütçesi, gönüllü insan sesi, eğitimci ve Radeon donanımına erişim. Sentezlenmiş ses, CPU ölçümü veya cevap anahtarı saha kabulünün yerini tutmaz. Gerçek öğrenci sesi ve kimliği depoya konulmaz.
+
+**Çıkış.** İki platformda gerçek motor zinciri için tekrar edilebilir sonuç, her düzey için pedagojik inceleme, cihaz matrisi ve açık istisnalar raporlanır. Kabul görmeyen donanım veya pedagojik vaat final tanıtımından çıkarılır ya da giderilir.
+
+## 9.0 Final · Temiz kurulum, yayımlama ve geri dönüş
+
+**Amaç ve öncelik.** P0 sürüm geçidi. Kabul edilmiş tek SHA’yı yayımla. RC2’den sonra değişiklik yapıldıysa aday paketleri güncel SHA’dan tekrar üret.
+
+- **Dosyalar ve uygulama.** `requirements*.txt`, `linguatr/__init__.py`, paket meta verileri, `packaging/windows.nsi`, `docs/third-party/`, README_TR ve test belgeleri. Sürüm etiketi, uygulamada görünen sürüm ve kurucu sürümünü eşleştir. Bileşen/lisans listesi ve taramanın tarihini kaydet. İmzalama imkânı varsa anahtarı depoya koymadan imzala; durumunu açıkça yayımla.
+- **Bağımlılıklar.** RC1 ve RC2 kabul kanıtları, temiz Ubuntu 24.04 ve Windows masaüstü ortamı, test edilmiş yükseltme/geri alma yolu, dağıtım yetkisi.
+- **Riskler.** Son paketle test edilen adayın farklı olması, kaldırmada profil kaybı, bağımlılığın değişmesi veya eski sürümün üzerine yazılması.
+- **Test senaryoları.** Temiz kurulum ve ilk A0 dersi, eski öğrenci ile yükseltme, çevrimdışı yeniden açılış, kurulu uygulamadan örnek sınav ve motor, kaldırma ve yedekten geri yükleme. Dokümante edilen indirilebilir dosyaları testte gerçekten kullan.
+- **Kabul.** Açık P0 yok; P1 için düzeltilmiş sonuç veya kullanıcıyla kararlaştırılmış kapsam var. Manifestteki DEB, EXE, kaynak ZIP’i ve özetler release varlıklarıyla eşleşiyor. TEST_REPORT, KNOWN_ISSUES, CHANGELOG güncel; önceki beta geri dönüş için erişilebilir.

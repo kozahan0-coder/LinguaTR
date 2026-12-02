@@ -1,0 +1,30 @@
+# Test kanıtları ve yeniden çalıştırma
+
+| Kaynak / ortam | Gerçekte çalıştırılan | Sonuç |
+|---|---|---|
+| Uygulama commit’i `dcee815`, GitHub Ubuntu 24.04 | tests keşfi, tüm MP3 hash’leri, gerçek Qt/QML offscreen | 76 geçti, 0 atlandı. 931/931. [Kaynak CI](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46793669476) |
+| Aynı commit, Windows Server 2022 | Aynı üç adım | 74 geçti; POSIX başlatıcı ve ayrı eSpeak yürütücüsü gerektiren iki test atlandı. 931/931. Aynı CI kaydı. |
+| Devir hazırlığında ayrı Linux bulut oturumu, Python 3.12.16 | unittest, smoke_qt, verify_audio, preflight | 75 geçti, eSpeak atlandı; gerçek Qt offscreen açıldı, PulseAudio aygıtı yoktu. 931/931; SQLite quick_check ok, 37.160 kayıt. |
+| Etiketli DEB, Ubuntu 24.04 | SHA-256, APT kurulum, desktop girişi, Xvfb/xcb ile kurulu ikili, APT kaldırma | Geçti. [Kurucu çalışması, ikinci deneme](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46792978915/attempts/2) |
+| Etiketli EXE, Server 2022 x64 | SHA-256, NSIS sessiz kurulum, Başlat kısayol hedefi/argümanı, paket içi python.exe ile Qt smoke, kayıt/kısayol/uygulama kaldırma | Geçti. Aynı kurucu çalışması. Kısayola kullanıcı gibi tıklanmadı. |
+| Linux masaüstü ve motor kabulü, önceki beta | 1150×780 pencere, fareyle ilk ders; beş düzeyde birer sınavda MP3 çözme ve eksik konuşmada geçişin reddi. Qwen 1.5B gerçek cevap, Piper WAV → Whisper metin; 3B CPU örneği ayrıca kaydedildi | [Ham Qt ve ses çıktısı](docs/test-logs/qt-motorlar.txt), [motor raporu](docs/MOTOR_DOGRULAMA.md), [X11 çıktısı](docs/test-logs/x11-akis.txt). Sentez sesi ve cevap anahtarı kullanıldı. |
+
+**Başarısız koşuların akıbeti.** İlk GitHub Windows testinde altı başarısızlık, beş hata, iki atlama vardı. Aynı dosyanın kısa/uzun yolları, Windows’ta açık kalan test bağlantıları ve ZIP girdi adının normalleşmesi ayrıştırıldı. Düzeltmeden sonraki iki platform çalışması geçti. İlk kurucu aktarımında bir Windows parçası henüz erişilebilir olmadığı için 404 alındı; iki kurucunun hash’leri tamamlandıktan sonra çalışma tekrarlandı. [İlk Windows koşusu](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46792331233) · [Düzeltme sonrası](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46792675529)
+
+**Açık doğrulamalar.** Windows 10/11 masaüstünde elle kurulum, yükseltme ve öğrenci verisi sürekliliği; fiziksel Radeon, mikrofon/hoparlör; Windows gerçek model indirme ve çıkarım; bağımsız eğitimci puanlaması; uzun süreli yük, güvenlik/bağımlılık denetimi. Bu turda kurucular yeniden derlenmedi. Eski raporların tarihlerini koru.
+
+## Bulut geliştirici ortamında yeniden çalıştır
+
+Önce [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) ile ortamı hazırla. Depo kökünde:
+
+```sh
+python tools/preflight.py
+python -m unittest discover -s tests -v
+python tools/verify_audio.py audio
+python tools/smoke_qt.py
+python tools/test_desktop_flow.py
+```
+
+Qt etkileşim testi için Linux’ta Xvfb/xauth ile `QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software xvfb-run -a python tools/test_desktop_flow.py`. Model testi için yazılabilir, yalnız test girdileri içeren dizinde katalogdaki Qwen 1.5B GGUF, tiny.en BIN ve Lessac ONNX + JSON bulundur. `python tools/test_desktop_flow.py --models MODEL_DIZINI`. Canlı Whisper/Piper indirmesini ayrıca sınamak için `--live-speech-downloads` ekle. Fiziksel aygıt sonucu ayrıca kaydedilir.
+
+GitHub Actions → **Masaüstü testleri** ile kaynakları, **Kurulum paketlerini sına** ile `v9.0-beta` etiketinin yayımlanmış varlıklarını çalıştır. Kurucu iş akışı SHA256SUMS ve sabit iki dosya adını bekler. Bir adımın sonucu için işletim sistemi, commit veya etiket, run/attempt ve atlamaları kaydet.
