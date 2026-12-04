@@ -27,6 +27,8 @@ def study_support(record):
     """Return labelled, optional scaffolding; preserve all authored fields."""
     level=record['level']
     if level not in LEVELS:raise ValueError('Geçersiz ders seviyesi')
+    if all(filled(record.get(field)) for field in ('contrast', 'task', 'criteria')):
+        return []
     teaching=record['examples'][:-2]
     rendered=[''.join(str(x.get(k,'')) for k in ('before','answer','after')) for x in teaching[:2]]
     task,check=GUIDANCE[level]

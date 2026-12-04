@@ -39,10 +39,13 @@ class CurriculumAuditTests(unittest.TestCase):
         r,p=run(c,ROOT/'audio')
         self.assertEqual(r['records'],37160)
         self.assertEqual(r['exam_forms'],30)
+        for key in ('lesson_missing_contrast', 'lesson_missing_task', 'lesson_missing_criteria'):
+            self.assertEqual(r['finding_counts'][key], 0)
+        self.assertFalse(r['guided_lesson_supplements'])
         self.assertEqual(set(p),set(LEVELS))
         for level in LEVELS:
             self.assertEqual(len(p[level]['exams']),6)
-            self.assertEqual(len(p[level]['samples']['lesson']),5)
+            self.assertEqual(len(p[level]['samples']['lesson']), {'A0': 80, 'A1': 100}.get(level, 5))
 
     def test_all_levels_boundary_and_first_attempt(self):
         c=Content(ROOT/'content/curriculum.sqlite3');self.addCleanup(c.close)
