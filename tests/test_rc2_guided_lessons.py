@@ -25,12 +25,20 @@ class GuidedLessonTests(unittest.TestCase):
 
     def test_real_all_lessons(self):
         c=Content(ROOT/'content/curriculum.sqlite3');self.addCleanup(c.close)
-        count=0
-        for row in c.db.execute("SELECT payload FROM records WHERE category='lesson'"):
-            r=json.loads(row[0]);extra=study_support(r)
-            count+=bool(extra)
-            if extra:self.assertTrue(all(isinstance(x,str) and x.strip() for x in extra))
-        self.assertEqual(count,180)
+        authored = {'A0': [], 'A1': []}
+        for (payload,) in c.db.execute("SELECT payload FROM records WHERE category='lesson'"):
+            lesson = json.loads(payload)
+            with self.subTest(lesson=lesson['id']):
+                self.assertEqual(study_support(lesson), [])
+                if lesson['level'] in authored:
+                    authored[lesson['level']].append(lesson)
+        for level, expected in [('A0', 80), ('A1', 100)]:
+            lessons = authored[level]
+            self.assertEqual(len(lessons), expected)
+            for field in ('contrast', 'task', 'criteria'):
+                values = [lesson[field].strip() for lesson in lessons]
+                self.assertTrue(all(values))
+                self.assertEqual(len(set(values)), expected, (level, field))
 
     def test_audio_routing(self):
         self.assertEqual(audio_route('context',{'kind':'dictation','sourceId':'old'},'current'),('packaged','immersion:old'))

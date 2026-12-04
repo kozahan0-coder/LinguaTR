@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from linguatr.engine import Content,LEVELS,normalize
 from linguatr.practice import practice_questions,requires_audio,audio_route
-from linguatr.lesson_support import study_support
+from linguatr.lesson_support import filled, study_support
 
 OBJECTIVE=('lesson','immersion','exam','placement','context','question','pedagogy')
 SAMPLED=('lesson','vocab','immersion','speaking','pedagogy','context','placement')
@@ -46,7 +46,7 @@ def run(content,audio):
         if not str(title).strip():flag('empty_title')
         if category=='lesson':
             for field in ('rule','contrast','task','criteria'):
-                if not str(record.get(field,'')).strip():flag('lesson_missing_'+field)
+                if not filled(record.get(field)):flag('lesson_missing_'+field)
             if len(record.get('examples',[]))<3:flag('too_few_lesson_examples')
             extra=study_support(record)
             if extra:supplements[level]+=1
@@ -73,19 +73,27 @@ def run(content,audio):
                 elif route in ('invalid_tts','invalid_reference'):flag(route,phase=phase)
         if category in SAMPLED:samples[level][category].append((rid,title))
     packets={}
+    # Review every beginner lesson; keep sampling for the higher levels.
     for level in LEVELS:
         packets[level]={'review_instructions':'Check Turkish explanation, English naturalness, level fit, single correct answer, feedback and production tasks. Mark pass/revise with rationale; do not infer certification.',
                         'exams':[e for e in all_exams if e['level']==level],
                         'samples':{}}
         for category in SAMPLED:
-            picked=spread(samples[level][category],5 if category=='lesson' else 3)
+            rows = samples[level][category]
+            if category == 'lesson' and level in ('A0', 'A1'):
+                picked = rows
+            else:
+                picked = spread(rows, 5 if category == 'lesson' else 3)
             packets[level]['samples'][category]=[{'id':rid,'title':title,'record':content.get(category,rid)} for rid,title in picked]
         if counts[level]['exam']!=6:findings.append({'level':level,'category':'exam','id':'','code':'exam_form_count_not_six'})
+    finding_counts = Counter(f['code'] for f in findings)
+    for field in ('contrast', 'task', 'criteria'):
+        finding_counts.setdefault('lesson_missing_' + field, 0)
     report={'scope':'Structural checks and reviewer sample only; semantic quality not certified.',
             'records':sum(sum(c.values()) for c in counts.values()),
             'counts':dict(counts),'objective_question_counts':[{'level':l,'category':c,'phase':p,'count':n} for (l,c,p),n in sorted(phases.items())],
             'audio_manifest_records':len(audio_ids),'unique_audio_files':len(set(audio_map.values())),'missing_audio_files':len(missing_files),'audio_routes':[{'level':l,'route':r,'count':n} for (l,r),n in sorted(routes.items())],'guided_lesson_supplements':dict(supplements),'exam_forms':len(all_exams),
-            'finding_counts':dict(Counter(f['code'] for f in findings)),
+            'finding_counts':dict(finding_counts),
             'findings':findings}
     return report,packets
 
@@ -103,9 +111,9 @@ def main():
     print(json.dumps({k:v for k,v in report.items() if k!='findings'},ensure_ascii=True))
     assert report['records']==37160 and report['exam_forms']==30
     assert report['missing_audio_files']==0
-    blockers={k:v for k,v in report['finding_counts'].items() if k not in ('lesson_missing_contrast','lesson_missing_task','lesson_missing_criteria')}
-    assert not blockers,blockers
-    assert sum(report['guided_lesson_supplements'].values())==180
+    blockers = {code: count for code, count in report['finding_counts'].items() if count}
+    if blockers:
+        raise SystemExit(f'Curriculum audit failed: {blockers}')
 
 
 if __name__=='__main__':main()
