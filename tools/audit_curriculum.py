@@ -38,6 +38,7 @@ def run(content,audio):
     audio_map=dict(content.db.execute('SELECT record_id,filename FROM audio'))
     audio_ids=set(audio_map);routes=Counter();supplements=Counter();missing_files=set()
     phases=Counter();all_exams=[]
+    lesson_types=defaultdict(Counter)
     for row in content.db.execute('SELECT category,id,level,title,payload FROM records ORDER BY category,level,seq'):
         category,rid,level,title,raw=row
         record=json.loads(raw);counts[level][category]+=1
@@ -61,6 +62,11 @@ def run(content,audio):
                 except (ValueError,KeyError,TypeError,IndexError) as e:
                     flag('question_compile_error',phase=phase,error=type(e).__name__);continue
                 phases[level,category,phase]+=len(questions)
+                if category == 'lesson':
+                    kinds = Counter(q.get('kind') for q in questions)
+                    lesson_types[level].update(kinds)
+                    if kinds['gap'] < 2 or not kinds['meaning'] or not kinds['order']:
+                        flag('lesson_missing_question_type')
                 if category=='exam' and len(questions)!=3:flag('exam_wrong_question_count',phase=phase)
                 for i,q in enumerate(questions):
                     for code in question_findings(q):flag(code,phase=phase,question=i+1)
@@ -91,6 +97,7 @@ def run(content,audio):
         finding_counts.setdefault('lesson_missing_' + field, 0)
     report={'scope':'Structural checks and reviewer sample only; semantic quality not certified.',
             'records':sum(sum(c.values()) for c in counts.values()),
+            'lesson_question_types':dict(lesson_types),
             'counts':dict(counts),'objective_question_counts':[{'level':l,'category':c,'phase':p,'count':n} for (l,c,p),n in sorted(phases.items())],
             'audio_manifest_records':len(audio_ids),'unique_audio_files':len(set(audio_map.values())),'missing_audio_files':len(missing_files),'audio_routes':[{'level':l,'route':r,'count':n} for (l,r),n in sorted(routes.items())],'guided_lesson_supplements':dict(supplements),'exam_forms':len(all_exams),
             'finding_counts':dict(finding_counts),

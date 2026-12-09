@@ -1,5 +1,30 @@
 # Test kanıtları ve yeniden çalıştırma
 
+## Aşama 2 · Ders içi ölçme, 9 Aralık 2026
+
+Bulut Debian 13, Python 3.12.16, PySide6/Qt 6.12.0. Kaynak Aşama 1 `c9e5a509` üzerine kuruldu. Geçici öğrenci profilleri kullanıldı.
+
+| Denetim | Gözlem |
+|---|---|
+| Birim ve regresyon | 142 testten 141’i geçti. Yerel eSpeak yürütücüsü bulunmadığı için bir test atlandı. İncelenmiş 1.054 B1–B2 boşluğunun kabul listeleri ve karşı örnekleri için regresyonlar çalıştı. |
+| Müfredat | 37.160 kayıt, 939 ders, 3.756 nesnel ders sorusu. A0/A1/A2/B1/B2 için sırasıyla 320/400/928/1.008/1.100 soru. Üç eksik ders alanı sayacı 0, 30 ayrı sınav formu, yapısal bulgu 0. Müfredat dosyası Aşama 1 ile bayt düzeyinde aynı. |
+| Ses arşivi | 931/931 dosyanın özeti eşleşti. |
+| Gerçek Qt/QML, sanal ekran | Alıştırma, tam puandan sonra erteleme ve geri dönme, boş teslim düğmesinin devre dışı kalması, QML düğmesiyle öz kontrol ve yazılı üretim, yanlış cevaplarla geçişin reddi sınandı. Bu akış ses aygıtı gerektirmiyor. |
+| Veri sürekliliği | Aşama 1 Student koduyla oluşturulan anonim dosya açıldı. Eski 2/2 kayıt, taslak ve kelime tekrarı satırları aynı kaldı. Yeni bekleyen ders ancak teslimden sonra ilerlemeye girdi. Yedek kopyadan öz kontrolü tamamlama ve yinelenen teslimi reddetme regresyonları geçti. |
+
+Tekrarı için proje kökünde:
+
+```sh
+python -m unittest discover -s tests -v
+python tools/audit_curriculum.py --output ../asama2-denetim
+python tools/verify_audio.py audio
+python tools/smoke_qt.py
+```
+
+İlk Linux Qt denemesi ses sunucusu bağlantısında 120 saniyede zaman aşımına uğradı. Ses kullanmayan sanal ekran testinde Pulse otomatik başlatması kapatıldı. Aynı komut ek ortam ayarı gerektirmeden geçti. Bu aşamada insan öğrencilerle öğrenme kazanımı ölçülmedi ve kurucu üretilmedi.
+
+## Önceki sürüm kanıtları
+
 | Kaynak / ortam | Gerçekte çalıştırılan | Sonuç |
 |---|---|---|
 | Uygulama commit’i `dcee815`, GitHub Ubuntu 24.04 | tests keşfi, tüm MP3 hash’leri, gerçek Qt/QML offscreen | 76 geçti, 0 atlandı. 931/931. [Kaynak CI](https://github.com/kozahan0-coder/LinguaTR/actions/runs/46793669476) |

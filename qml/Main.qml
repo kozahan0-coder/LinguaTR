@@ -14,7 +14,24 @@ ApplicationWindow {
     property color ink: "#172b3b"
     property color muted: "#597080"
     property color accent: "#176b63"
-    Connections { target: backend; function onChanged() { var old = win.vm.view; var oldItem = win.vm.itemId; var oldCategory = win.vm.category; win.vm = backend.ui; if (scroll.contentItem && (old !== win.vm.view || oldItem !== win.vm.itemId || oldCategory !== win.vm.category)) scroll.contentItem.contentY = 0; if (oldCategory !== win.vm.category) search.text = win.vm.query; if (win.vm.view === "detail" && (oldItem !== win.vm.itemId || oldCategory !== win.vm.category || old !== win.vm.view)) draft.text = win.vm.savedDraft; if (old !== win.vm.view && win.vm.view === "exam_production") { writing.clear(); spoken.clear(); ws.clear(); ss.clear(); reviewer.checked=false; confirmTranscript.checked=false } } }
+    Connections {
+        target: backend
+        function onChanged() {
+            const old = win.vm
+            win.vm = backend.ui
+            const pageChanged = old.view !== vm.view || old.itemId !== vm.itemId || old.category !== vm.category
+            if (pageChanged && scroll.contentItem) scroll.contentItem.contentY = 0
+            if (old.category !== vm.category) search.text = vm.query
+            if (pageChanged && (vm.view === "detail" || vm.view === "lesson_production")) {
+                draft.text = vm.savedDraft
+                lessonChecked.checked = false
+            }
+            if (old.view !== vm.view && vm.view === "exam_production") {
+                writing.clear(); spoken.clear(); ws.clear(); ss.clear()
+                reviewer.checked = false; confirmTranscript.checked = false
+            }
+        }
+    }
     FolderDialog { id: audioFolder; title: "Çevrimdışı audio klasörünü seç"; onAccepted: backend.selectAudioRoot(selectedFolder.toString()) }
     FileDialog { id: engineArchive; title: "Güvenilir motor ZIP arşivi"; nameFilters: ["ZIP (*.zip)"]; onAccepted: archivePath.text=selectedFile.toString() }
     FileDialog { id: importer; title: "RC7 öğrenci yedeğini seç"; nameFilters: ["Öğrenci yedeği (*.json *.sqlite3 *.sqlite *.db)", "Tüm dosyalar (*)"]; onAccepted: backend.importLegacy(selectedFile.toString()) }
@@ -65,7 +82,7 @@ ApplicationWindow {
                 ColumnLayout {
                     width: scroll.availableWidth - 48; x: 24; spacing: 13
                     Item { Layout.preferredHeight: 10 }
-                    H1 { text: vm.view === "today" ? "Bugünkü çalışma" : vm.view === "practice" ? "Beceri merkezi" : vm.view === "profile" ? "Profil ve veriler" : vm.view === "list" ? vm.categoryTitle : vm.view === "exam_result" ? "Değerlendirme sonucu" : vm.view === "models" ? "Yerel model merkezi" : vm.view === "memory" ? "Hata defteri" : vm.view === "tutor" ? "Yerel AI öğretmen" : vm.view === "placement" ? "Başlangıç taraması" : vm.view === "placement_result" ? "Önerilen çalışma seviyesi" : vm.view === "roleplay" ? "Rol yapma · " + vm.title : vm.view === "exam_production" ? "Yazma ve konuşma" : vm.title }
+                    H1 { text: vm.view === "today" ? "Bugünkü çalışma" : vm.view === "practice" ? "Beceri merkezi" : vm.view === "profile" ? "Profil ve veriler" : vm.view === "list" ? vm.categoryTitle : vm.view === "exam_result" ? "Değerlendirme sonucu" : vm.view === "models" ? "Yerel model merkezi" : vm.view === "memory" ? "Hata defteri" : vm.view === "tutor" ? "Yerel AI öğretmen" : vm.view === "placement" ? "Başlangıç taraması" : vm.view === "placement_result" ? "Önerilen çalışma seviyesi" : vm.view === "roleplay" ? "Rol yapma · " + vm.title : vm.view === "lesson_production" ? "Üretim · " + vm.title : vm.view === "exam_production" ? "Yazma ve konuşma" : vm.title }
                     Muted { visible: vm.view === "today"; text: "Seviye " + vm.level + " · Sıradaki tamamlanmamış konuya geç." }
                     Rectangle {
                         visible: vm.view === "today" && vm.onboarded; Layout.fillWidth: true; Layout.preferredHeight: 165; color: "#dcefe9"; radius: 12
@@ -262,7 +279,8 @@ ApplicationWindow {
                         Button { text: "Sonraki"; enabled: vm.offset+60 < vm.total; onClicked: backend.page(1) }
                     }
                     Button { visible: vm.view === "detail" || vm.view === "quiz" || vm.view === "exam_result" || vm.view === "exam_production" || vm.view === "roleplay"; text: "← Listeye dön"; onClicked: backend.browse(vm.category) }
-                    Repeater { model: (vm.view === "detail" || vm.view === "quiz") ? vm.blocks : []
+                    Body { visible: vm.view === "lesson_production"; text: "Konu kontrolünü bitirdin. Aşağıdaki görevi kendi örneğinle yap. Yazılı yanıtını kaydedebilir veya görevi sözlü yapıp ölçütleri kontrol edebilirsin." }
+                    Repeater { model: (vm.view === "detail" || vm.view === "quiz" || vm.view === "lesson_production") ? vm.blocks : []
                         delegate: Rectangle { required property string modelData; Layout.fillWidth: true; implicitHeight: detailLabel.implicitHeight + 28; radius: 8; color: "white"; border.color: "#dce5e8"
                             Label { id: detailLabel; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: modelData; color: win.ink; font.pixelSize: 17 }
                         }
@@ -276,14 +294,44 @@ ApplicationWindow {
                     Muted { visible: vm.view === "detail" && vm.audio; text: vm.ready ? "Dinleme tamamlandı. Sorulara geçebilirsin." : "Soruları açmak için kaydı sonuna kadar dinle." }
                     Action { visible: vm.view === "detail" && vm.category === "exam" && vm.hasExamHistory && vm.examPhase === "reading"; text: "İlk sınav kaydını incele"; onClicked: backend.openFirstExamResult() }
                     Action { visible: vm.view === "detail" && vm.category === "lesson"; text: "Bu dersi öğretmene sor"; enabled: !vm.aiBusy; onClicked: backend.tutorForLesson() }
-                    Action { visible: vm.view === "detail" && vm.ready; text: "Alıştırmayı başlat"; onClicked: backend.startQuiz() }
+                    Action {
+                        visible: vm.view === "detail" && vm.ready
+                        enabled: vm.category !== "lesson" || draft.text.trim().length <= 12000
+                        text: vm.lessonPending ? "Üretim görevine devam et" : "Alıştırmayı başlat"
+                        onClicked: {
+                            if (vm.category === "lesson" && draft.text.trim() && draft.text !== vm.savedDraft)
+                                backend.saveDraft(draft.text.trim())
+                            backend.startQuiz()
+                        }
+                    }
                     Action { visible: vm.view === "detail" && (vm.category === "vocab" || vm.category === "speaking") && !vm.revealed; text: "Örneği / cevabı göster"; onClicked: backend.reveal() }
                     RowLayout { visible: vm.view === "detail" && vm.category === "vocab" && vm.revealed && !vm.finished
                         Action { text: "Tekrar etmeliyim"; onClicked: backend.review(false) }
                         Action { text: "Hatırladım"; onClicked: backend.review(true) }
                     }
-                    TextArea { id: draft; visible: vm.view === "detail" && ["lesson","speaking","immersion"].indexOf(vm.category)>=0; Layout.fillWidth: true; Layout.preferredHeight: 100; placeholderText: "Kendi yanıtını yaz (isteğe bağlı)"; wrapMode: TextEdit.Wrap }
-                    Button { visible: draft.visible; text: "Taslağı kaydet"; enabled: draft.text.trim().length>0; onClicked: { backend.saveDraft(draft.text) } }
+                    TextArea { id: draft; objectName: "productionDraft"; visible: vm.view === "lesson_production" || (vm.view === "detail" && ["lesson","speaking","immersion"].indexOf(vm.category)>=0); Layout.fillWidth: true; Layout.preferredHeight: 100; placeholderText: "Kendi yanıtını yaz (isteğe bağlı)"; wrapMode: TextEdit.Wrap }
+                    Muted { visible: draft.visible && draft.text.trim().length > 12000; text: "Taslağı kaydetmek için 12.000 karaktere kısalt." }
+                    Button { visible: draft.visible && vm.view === "detail"; text: "Taslağı kaydet"; enabled: draft.text.trim().length>0 && draft.text.trim().length<=12000; onClicked: { backend.saveDraft(draft.text.trim()) } }
+                    CheckBox {
+                        id: lessonChecked; objectName: "lessonSelfCheck"; visible: vm.view === "lesson_production"
+                        text: "Görevi yaptım ve çıktımı yukarıdaki ölçütlerle kontrol ettim."
+                        Layout.fillWidth: true
+                    }
+                    Action {
+                        objectName: "submitLesson"; visible: vm.view === "lesson_production"
+                        text: "Dersi tamamla"
+                        enabled: draft.text.trim().length <= 12000 && (draft.text.trim().length > 0 || lessonChecked.checked)
+                        onClicked: backend.submitLesson(draft.text, lessonChecked.checked)
+                    }
+                    Button {
+                        visible: vm.view === "lesson_production"
+                        text: "Kaydet ve daha sonra devam et"
+                        enabled: draft.text.trim().length <= 12000
+                        onClicked: {
+                            if (draft.text.trim() && draft.text !== vm.savedDraft) backend.saveDraft(draft.text.trim())
+                            backend.browse("lesson")
+                        }
+                    }
                     Body { visible: vm.view === "quiz"; text: vm.progress; font.bold: true }
                     Body { visible: vm.view === "quiz" && !vm.finished; text: vm.prompt }
                     Repeater { model: vm.view === "quiz" && !vm.finished ? vm.options : []
@@ -294,7 +342,7 @@ ApplicationWindow {
                         Button { text: "Kontrol et"; onClicked: { backend.answer(answer.text); answer.clear() } }
                     }
                     Body { visible: vm.view === "quiz" && vm.feedback.length>0; text: vm.feedback; color: win.accent }
-                    Action { visible: vm.view === "quiz" && vm.finished; text: vm.category === "exam" && vm.examPhase === "reading" ? "Dinleme bölümüne geç" : "Bitir"; onClicked: backend.finish() }
+                    Action { visible: vm.view === "quiz" && vm.finished; text: vm.category === "exam" && vm.examPhase === "reading" ? "Dinleme bölümüne geç" : vm.lessonPending ? "Üretim görevine geç" : "Bitir"; onClicked: backend.finish() }
                     Body { visible: vm.view === "profile"; text: "Öğrenci kayıtları yerel SQLite veritabanında saklanır. RC7 yedeğindeki eşleşen dersler, kelime tekrarları, kütüphane ve konuşma geçmişi ile taslaklar aktarılır. Diğer bilgiler arşivlenir." }
                     Action { visible: vm.view === "profile"; text: "RC7 JSON veya SQLite yedeğini aktar"; onClicked: importer.open() }
                     Muted { visible: vm.view === "profile"; text: "Öğrenci veritabanı: " + vm.dataPath }
