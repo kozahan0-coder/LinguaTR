@@ -3,6 +3,7 @@ import datetime as dt
 import hashlib
 import json
 import random
+import re
 import sqlite3
 import unicodedata
 from pathlib import Path
@@ -16,8 +17,50 @@ def normalize(text):
     text=unicodedata.normalize('NFKC',str(text)).casefold().replace('’',"'")
     return ' '.join(text.strip().rstrip('.!?').split())
 
-def correct(answer, options):
-    return bool(normalize(answer)) and normalize(answer) in {normalize(x) for x in options}
+_CONTRACTIONS = {
+    "i'm": "i am", "you're": "you are", "we're": "we are", "they're": "they are",
+    "he's": "he is", "she's": "she is", "it's": "it is",
+    "i've": "i have", "you've": "you have", "we've": "we have", "they've": "they have",
+    "can't": "cannot", "won't": "will not", "shan't": "shall not",
+}
+for auxiliary in ("do", "does", "did", "is", "are", "was", "were", "have", "has",
+                  "had", "could", "would", "should", "must", "need", "might"):
+    _CONTRACTIONS[auxiliary + "n't"] = auxiliary + " not"
+for subject in ("i", "you", "we", "they", "he", "she", "it"):
+    _CONTRACTIONS[subject + "'ll"] = subject + " will"
+_ENGLISH_CONTRACTION = re.compile(r"\b[a-z]+(?:'[a-z]+)+\b")
+_FINAL_WEAK_FORM = re.compile(r"\s(?:i'm|(?:you|we|they)'re|(?:he|she|it)'s|\w+'(?:ve|ll))(?=[.!?,;:]|$)")
+_INVERTED_NEGATIVE = re.compile(r"\b([a-z]+n't) (i|you|we|they|he|she|it)\b")
+
+
+def _expanded(text):
+    def inverted(match):
+        auxiliary = _CONTRACTIONS.get(match[1])
+        if auxiliary is None:
+            return match[0]
+        verb = 'can' if auxiliary == 'cannot' else auxiliary.split()[0]
+        return f'{verb} {match[2]} not'
+    text = _INVERTED_NEGATIVE.sub(inverted, text)
+    return _ENGLISH_CONTRACTION.sub(lambda m: _CONTRACTIONS.get(m[0], m[0]), text)
+
+
+def correct(answer, options, *, exact=False, frame=('', '')):
+    """Score equivalent typed forms without changing durable keys or marked choices."""
+    given = normalize(answer)
+    targets = tuple(options)
+    if not given:
+        return False
+    if any(given == normalize(target) for target in targets):
+        return True
+    if exact:
+        return False
+    before, after = frame
+    sentence = normalize(before + str(answer).strip() + after)
+    if _FINAL_WEAK_FORM.search(sentence):  # e.g. "Yes, I'm."
+        return False
+    expanded = _expanded(sentence)
+    return any(expanded == _expanded(normalize(before + str(target).strip() + after))
+               for target in targets)
 
 class Content:
     def __init__(self,path):
@@ -59,7 +102,38 @@ class Student:
         with self.db:self.db.execute('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(k,json.dumps(v,ensure_ascii=False)))
     def attempt(self,category,item,score=None,total=None,detail=None):
         if (score is None)!=(total is None) or (score is not None and not (type(score) is int and type(total) is int and 0<=score<=total and total>0)):raise ValueError('Invalid score')
-        with self.db:self.db.execute('INSERT INTO attempts(category,item,at,score,total,detail) VALUES(?,?,?,?,?,?)',(category,item,dt.datetime.now(dt.timezone.utc).isoformat(),score,total,json.dumps(detail or {},ensure_ascii=False)))
+        with self.db:
+            return self.db.execute('INSERT INTO attempts(category,item,at,score,total,detail) VALUES(?,?,?,?,?,?)',(category,item,dt.datetime.now(dt.timezone.utc).isoformat(),score,total,json.dumps(detail or {},ensure_ascii=False))).lastrowid
+    def pending_lesson(self, item):
+        row = self.db.execute(
+            "SELECT id FROM attempts WHERE category='lesson_pending' AND item=? "
+            "AND score=total AND total>0 ORDER BY id DESC LIMIT 1", (item,)
+        ).fetchone()
+        return row[0] if row else None
+
+    def complete_production(self, item, pending_id, text, self_checked):
+        """Promote this exact objective attempt once, keeping its id, time and score."""
+        text = text.strip()
+        if len(text) > 12000 or not (text or self_checked):
+            return False
+        if text and not any(ch.isalpha() for ch in text):
+            return False
+        evidence = {'production': 'written' if text else 'self_check', 'self_checked': self_checked}
+        with self.db:
+            result = self.db.execute(
+                "UPDATE attempts SET category='lesson', detail=? WHERE id=? AND item=? "
+                "AND category='lesson_pending' AND score=total AND total>0",
+                (json.dumps(evidence, ensure_ascii=False), pending_id, item))
+            if result.rowcount and text:
+                draft = self.db.execute(
+                    "INSERT INTO attempts(category,item,at,detail) VALUES('lesson_draft',?,?,?)",
+                    (item, dt.datetime.now(dt.timezone.utc).isoformat(),
+                     json.dumps({'text': text}, ensure_ascii=False)))
+                evidence['draft_id'] = draft.lastrowid
+                self.db.execute('UPDATE attempts SET detail=? WHERE id=?',
+                                (json.dumps(evidence, ensure_ascii=False), pending_id))
+        return result.rowcount == 1
+
     def review(self,item,ok):
         r=self.db.execute('SELECT streak FROM reviews WHERE item=?',(item,)).fetchone();n=(r[0] if r else 0)+1 if ok else 0
         due=(dt.date.today()+dt.timedelta(days=[1,2,4,7,14,30][min(n,5)])).isoformat()
@@ -127,13 +201,22 @@ class Quiz:
     def current(self):return self.questions[self.index] if not self.finished else None
     def answer(self,text):
         if self.finished:raise ValueError('Quiz finished')
-        q=self.current;ok=correct(text,q['answers']);self.results.append(ok);self.index+=1
-        return ok,q['answers'],q.get('why','')
+        q=self.current
+        ok=correct(text, q['answers'], exact=bool(q.get('options') or q.get('exact_form')),
+                   frame=q.get('frame', ('', '')))
+        self.results.append(ok);self.index+=1
+        why=q.get('why','')
+        if 'reviewed_parts' in q:
+            before,after=q['reviewed_parts']
+            why='Senin cümlen: '+before+str(text).strip()[:200]+after+'\n'+why
+            if not ok:
+                why+='\nBu yanıt bu kontrolün kabul listesinde değil. Hedef anlamı ve yapıyı örnekle karşılaştır; başka geçerli İngilizce ifadeler de olabilir.'
+        return ok,q['answers'],why
 
 def lesson_questions(record):
-    # Keep final examples out of the teaching panel. These are practice checks, not CEFR evidence.
-    rows=record['examples']; selected=rows[-2:]
-    return [{'prompt':x.get('before','')+'___'+x.get('after',''),'answers':[x['answer']],'why':x.get('tr','')} for x in selected]
+    """Compatibility entry point for callers using the original engine API."""
+    from .practice import lesson_questions as compile_questions
+    return compile_questions(record)
 
 def options_question(q):
     choices=list(q['options']);idx=q.get('correct',q.get('answer'))

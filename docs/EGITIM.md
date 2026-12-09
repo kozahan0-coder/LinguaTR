@@ -1,9 +1,19 @@
 # Eğitim akışı
-Kurs ve Bugün ekranları seçilen seviyeyi kullanır. A0, A1, A2, B1 ve B2 için ayrı ayrı altı sınav formu vardır. Ders sonundaki iki kısa soru konu kontrolüdür. Bir seviyenin tüm dersleri tamamlanınca seviye sonu formları açılır. Kurs listesinden erken değerlendirme de başlatılabilir.
+Kurs ve Bugün ekranları seçilen seviyeyi kullanır. A0, A1, A2, B1 ve B2 için ayrı ayrı altı sınav formu vardır. Her derste dört nesnel sorudan sonra bir üretim görevi yer alır. Bir seviyenin tüm dersleri tamamlanınca seviye sonu formları açılır. Kurs listesinden erken değerlendirme de başlatılabilir.
 
 Sınav hazırlığı her seviye için yeni bir örnek, üretim görevi ve öz kontrol sorusu sunar. Formda okuma, sesin sonuna kadar dinleme, yazma ve konuşma ayrı ele alınır. İlk iki bölümde üçer nesnel soru vardır. Yazma ve konuşma puanlarının kaynağı gösterilir. Yanıtsız bırakılan bir görev için puan üretilmez. Öğrenci çalışma seviyesini istediği zaman seçebilir.
 
 Manuel geçiş için iki farklı formun ilk denemesinde her nesnel bölümden en az 2/3, iki form birlikte her beceriden en az 5/6 gerekir. Her iki üretim görevi için dış değerlendiricinin dört ölçütte de en az 2/3 bildirmesi gerekir. Yerel AI, üç farklı ilk formda nesnel beceri başına 8/9, farklı üretim yanıtları, doğrulanmış transkript ve dört ölçütte yeterli kanıt ile ayrı bir çalışma önerisi verir. Konuşmanın akustik niteliği bu puandan çıkarılamaz. Sonuçlar kurum içi çalışma içindir.
+
+## Aşama 2 · Ders içi ölçme
+
+İlk iki boşluk sorusunda öğrenci Türkçe anlamdan ve İngilizce cümle bağlamından yararlanır. Bu soruların ders içindeki numaraları sabittir. Ardından öğretim örneklerinden birinin anlamını seçer ve diğer örneği karışık parçalarla yeniden kurar. Son soru, derste görülen söz dizimini ister. Başka bir bağlama aktarım, öğrencinin kendi örneğini oluşturduğu üretim adımında çalışılır.
+
+Yazılı cevapta “I am ready” ile “I’m ready” ve “I cannot swim” ile “I can’t swim” eşdeğerdir. Çoktan seçmeli sorularda işaretlenen seçenek değerlendirilir. A0 “Kısaltmalar” dersinin iki boşluğunda yönerge özellikle kısaltma ister. B1–B2’de PR #2’nin `9922dd6f` revizyonundaki 1.054 soru kararı, kabul listeleri ve soru bazlı açıklamalar kullanılır. Kimlik ve örnek metni, incelenmiş kaynakla eşleşmelidir.
+
+Dört doğru yanıtın ardından öğrenci dersin görevini ve öz kontrol ölçütlerini görür. İngilizce taslak gönderir veya görevi yapıp ölçütlerle kontrol ettiğini onaylar. İki yol da dersin tamamlanmasını sağlar. Üretim kalitesi otomatik puanlanmaz. Öğrenci görevi erteleyip dersi tekrar açtığında **Üretim görevine devam et** düğmesiyle döner.
+
+Öğrenci veritabanında bekleyen sonuç mevcut `attempts` tablosunda `lesson_pending` olarak saklanır. Görev tesliminde aynı satırın kategorisi tek veritabanı işleminde `lesson` olur. Yazılı yanıt aynı işlemde yerel `lesson_draft` kaydına bağlanır. Önceki sürümde alınmış tam puan ve aktarılan `legacy_lessons` geçişleri geçerlidir. Ders ilerlemesi ve beş ayrı seviye sonu sınavı farklı kayıtlardan hesaplanır.
 
 ## Aşama 1 · Başlangıç dersleri
 

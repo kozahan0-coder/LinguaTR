@@ -2,7 +2,7 @@ import sys, os, tempfile
 from linguatr import DISPLAY_VERSION
 from pathlib import Path
 from contextlib import nullcontext
-from PySide6.QtCore import QUrl, QStandardPaths, QLockFile, qInstallMessageHandler, QtMsgType
+from PySide6.QtCore import QObject, QMetaObject, QUrl, QStandardPaths, QLockFile, qInstallMessageHandler, QtMsgType
 from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtQml import QQmlApplicationEngine
 from linguatr.engine import Content,Student
@@ -58,7 +58,32 @@ def main():
                 controller.nextLesson();controller.startQuiz();app.processEvents();assert controller.ui['view']=='quiz'
                 while not controller.quiz.finished:
                     controller.answer(controller.quiz.current['answers'][0]);app.processEvents()
-                controller.finish();app.processEvents();assert controller.ui['view']=='list'
+                lesson_id = controller.rid
+                assert not student.lesson_passed(lesson_id)
+                controller.finish();app.processEvents();assert controller.ui['view']=='lesson_production'
+                assert all(controller.record[key] in controller.ui['blocks'] for key in ('task','criteria'))
+                window = engine.rootObjects()[0]
+                submit = window.findChild(QObject, 'submitLesson')
+                check = window.findChild(QObject, 'lessonSelfCheck')
+                assert submit.property('visible') and not submit.property('enabled')
+                controller.browse('lesson');controller.open(lesson_id);controller.startQuiz();app.processEvents()
+                assert controller.ui['view']=='lesson_production' and not student.lesson_passed(lesson_id)
+                assert QMetaObject.invokeMethod(check, 'click')
+                assert submit.property('enabled') and QMetaObject.invokeMethod(submit, 'click')
+                app.processEvents();assert controller.ui['view']=='list' and student.lesson_passed(lesson_id)
+                controller.nextLesson();controller.startQuiz()
+                while not controller.quiz.finished:controller.answer('incorrect test answer')
+                failed_id = controller.rid
+                controller.finish()
+                assert controller.ui['view']=='list' and not student.lesson_passed(failed_id)
+                controller.open(failed_id);controller.startQuiz()
+                while not controller.quiz.finished:controller.answer(controller.quiz.current['answers'][0])
+                controller.finish();app.processEvents()
+                assert not check.property('checked') and not submit.property('enabled')
+                draft = window.findChild(QObject, 'productionDraft')
+                draft.setProperty('text', 'Good morning, Ada.')
+                assert submit.property('enabled') and QMetaObject.invokeMethod(submit, 'click')
+                assert student.lesson_passed(failed_id) and student.latest_draft('lesson', failed_id)=='Good morning, Ada.'
                 # A loaded root alone does not imply valid runtime bindings.
                 for category in ('lesson','vocab','pedagogy','question','model','immersion','speaking','exam','context'):
                     controller.browse(category);app.processEvents();assert controller.ui['rows']

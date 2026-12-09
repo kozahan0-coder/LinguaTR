@@ -28,7 +28,7 @@ import queue
 from .ai_assessment import build_request, answer_for, fingerprint, save_result, get_reviews, study_ready
 from .engine import Content, Student, Quiz, LEVELS
 from .practice import requires_audio, practice_questions, audio_route
-from .lesson_support import study_support
+from .lesson_support import GUIDANCE, study_support
 from .backup import restore_backup
 from .native_invocation import NativeInvocation
 
@@ -37,6 +37,7 @@ class Controller(QObject):
     changed=Signal()
     def __init__(self,content,student,audio):
         super().__init__();self.content=content;self.student=student;self.default_audio=Path(audio);self.audio=Path(student.setting("audio_root",str(audio)));self.cat='lesson';self.level=student.setting('level','A0');self.level=self.level if self.level in LEVELS else 'A0';self.query='';self.offset=0;self.record=None;self.rid='';self.quiz=None;self.feedback='';self.message='';self.view='today';self.revealed=False;self.exam_phase='';self.exam_read=None;self.exam_listen=None;self.heard=False;self.audio_mode='';self.finished=False
+        self.pending_lesson_id = None
         self.tutor_lesson=None
         self.tutor_note=""
         self.guides=json.loads((content.path.parent/'level_guides.json').read_text(encoding='utf-8'))
@@ -84,13 +85,16 @@ class Controller(QObject):
         if self.view=='quiz' and self.quiz and self.quiz.finished:progress='Bölüm tamamlandı' if self.cat=='exam' else f'{sum(self.quiz.results)} / {len(self.quiz.results)}'
         if self.view=='placement' and self.placement and self.placement.recommendation is None:
             q=self.placement.quiz.current;prompt=q['prompt'];options=q.get('options',[]);progress=f'{LEVELS[self.placement.index]} · {self.placement.quiz.index+1}/{len(self.placement.quiz.questions)}'
+        if self.view == 'lesson_production':
+            default_task, default_check = GUIDANCE[r['level']]
+            blocks = [r.get('task') or default_task, r.get('criteria') or default_check]
         if self.view=='exam_production':blocks=['Yazma: '+r['writing'],'Konuşma: '+r['speaking'],'Bağımsız değerlendirici notu veya kendi öz değerlendirmen. Kayıt geçicidir. Whisper transkriptini kontrol et; manuel değerlendirme doğrulanmamıştır.']
         return {'tutorNote':self.tutor_note, 'bundledEngines': {k:bool(bundled_executable(n)) for k,n in [('ai','llama-cli'),('whisper','whisper-cli'),('piper','piper')]},
                 'guide': self.guides[self.level], 'versionLabel':DISPLAY_VERSION, 'audioHint':audio_hint,'audioSetup':audio_setup,
-                'lessonProgress': self.lesson_progress,
+                'lessonProgress': self.lesson_progress, 'lessonPending': self.pending_lesson_id is not None,
                 'examFeedback': exam_feedback(self.student,self.last_exam) if self.view=='exam_result' else [],
-                'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'aiMetrics':self.ai_metrics,'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view=='detail' and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
-    def reset(self):self.audio_mode='';self.role_session=None;self.epoch+=1;self.cancelSpeech();self.transcript="";self.discardRecording();self.player.stop();self.player.setSource(QUrl());self.audio_mode="";self.heard=False;self.record=None;self.quiz=None;self.finished=False;self.feedback='';self.message='';self.revealed=False;self.exam_phase='';self.exam_read=None;self.exam_listen=None
+                'audioRoot':str(self.audio),'playing':self.player.playbackState()==QMediaPlayer.PlaybackState.PlayingState,'paused':self.player.playbackState()==QMediaPlayer.PlaybackState.PausedState,'onboarded':self.student.setting('onboarded',False) or bool(self.student.stats()) or bool(self.student.setting('placement_result',None)),'dataPath':str(self.student.path),'roleState':self.role_session.state() if self.role_session else {},'roleChoices':list(dict.fromkeys(x['speaker'] for x in r.get('lines',[]))) if self.cat=='speaking' and r.get('kind')=='role' else [],'hasExamHistory':bool(self.cat=='exam' and self.rid and self.student.done('exam',self.rid)),'aiReviews':get_reviews(self.student,self.last_exam) if self.view=='exam_result' and self.last_exam else {},'aiStudyReady':study_ready(self.content,self.student,self.level) if self.view=='exam_result' else False,'notes':self.memory.list(self.level) if self.view=='memory' else [],'models':self.model_rows,'hardware':self.hardware,'downloadBusy':self.download_busy,'downloadProgress':self.download_progress,'aiThreads':self.student.setting('ai_threads',self.hardware['recommendedThreads']),'aiContext':self.student.setting('ai_context',4096),'aiGpuLayers':self.student.setting('ai_gpu_layers',0),'aiMetrics':self.ai_metrics,'whisperExe':self.student.setting('whisper_exe',''),'whisperModel':self.student.setting('whisper_model',''),'piperExe':self.student.setting('piper_exe',''),'piperModel':self.student.setting('piper_model',''),'speechBusy':self.speech_busy,'transcript':self.transcript,'itemId':self.rid,'savedDraft':self.student.latest_draft(self.cat,self.rid) if self.view in ('detail','lesson_production') and self.cat in ('lesson','speaking','immersion') else '','recording':self.recorder is not None,'recordAvailable':self.rec_path is not None,'aiText':self.ai_text,'aiBusy':self.ai_busy,'aiExe':self.student.setting('ai_exe',''),'aiModel':self.student.setting('ai_model',''),'plan':self.plan if self.view=='today' else [],'minutes':self.minutes,'assessment':assessment_status(self.content,self.student,self.level) if self.view in ('today','profile','exam_result') or (self.view=='list' and self.cat=='exam') else {},'placementResult':self.placement.recommendation if self.placement else '', 'view':self.view,'category':self.cat,'categoryTitle':CATEGORIES[self.cat],'level':self.level,'levels':list(LEVELS),'rows':rows,'total':total,'offset':self.offset,'query':self.query,'title':r.get('title') or r.get('en') or r.get('id') or CATEGORIES[self.cat],'blocks':[str(x) for x in blocks if x],'feedback':self.feedback,'message':self.message,'prompt':prompt,'options':options,'progress':progress,'audio':audio,'ready':ready,'revealed':self.revealed,'finished':self.finished,'stats':self.student.stats(),'due':self.student.due(),'counts':self.content.counts() if self.view=='profile' else {},'examPhase':self.exam_phase}
+    def reset(self):self.pending_lesson_id=None;self.audio_mode='';self.role_session=None;self.epoch+=1;self.cancelSpeech();self.transcript="";self.discardRecording();self.player.stop();self.player.setSource(QUrl());self.audio_mode="";self.heard=False;self.record=None;self.quiz=None;self.finished=False;self.feedback='';self.message='';self.revealed=False;self.exam_phase='';self.exam_read=None;self.exam_listen=None
     @Slot(str)
     def navigate(self,view):
         self.tutor_lesson=None;self.tutor_note=''
@@ -126,7 +130,9 @@ class Controller(QObject):
     def open(self,id):
         try:record=self.content.get(self.cat,id)
         except KeyError:self.message='İçerik bulunamadı.';self.changed.emit();return
-        self.reset();self.rid=id;self.record=record;self.view='detail';self.exam_phase='reading' if self.cat=='exam' else '';self.changed.emit()
+        self.reset();self.rid=id;self.record=record;self.view='detail'
+        self.pending_lesson_id = self.student.pending_lesson(id) if self.cat == 'lesson' else None
+        self.exam_phase='reading' if self.cat=='exam' else '';self.changed.emit()
     @Slot()
     def reveal(self):self.revealed=True;self.changed.emit()
     @Slot(bool)
@@ -161,6 +167,11 @@ class Controller(QObject):
     def startQuiz(self):
         r=self.record
         if self.view!='detail' or not r:return
+        if self.cat == 'lesson' and self.pending_lesson_id is not None:
+            self.view = 'lesson_production'
+            self.message = ''
+            self.changed.emit()
+            return
         if requires_audio(self.cat,r,self.exam_phase) and not self.heard:return
         try:qs=practice_questions(self.cat,r,self.exam_phase)
         except ValueError as e:self.message=str(e);self.changed.emit();return
@@ -174,7 +185,12 @@ class Controller(QObject):
             if self.cat=='exam':
                 if self.exam_phase=='reading':self.exam_read=(score,total)
                 else:self.exam_listen=(score,total)
-            else:self.student.attempt(self.cat,self.rid,score,total)
+            elif self.cat == 'lesson' and score == total:
+                self.pending_lesson_id = self.student.attempt('lesson_pending', self.rid, score, total)
+            else:
+                self.student.attempt(self.cat, self.rid, score, total)
+                if self.cat == 'lesson':
+                    self.message = 'Eksik kalan soruları çalışıp konu kontrolünü yeniden deneyebilirsin.'
             self.finished=True
         self.changed.emit()
     @Slot()
@@ -183,12 +199,27 @@ class Controller(QObject):
         if self.cat=='exam' and self.exam_phase=='reading':self.exam_phase='listening';self.view='detail';self.quiz=None;self.finished=False;self.feedback='';self.heard=False;self.changed.emit();return
         if self.cat=='exam' and self.exam_listen:
             self.view='exam_production';self.changed.emit();return
-        if self.cat=='lesson':
-            self.refreshPlan()
-            if self.lesson_progress['passed']==self.lesson_progress['total']:
-                self.browse('exam')
-                return
+        if self.cat == 'lesson' and self.pending_lesson_id is not None:
+            self.view = 'lesson_production'
+            self.message = ''
+            self.changed.emit()
+            return
         self.browse(self.cat)
+
+    @Slot(str, bool)
+    def submitLesson(self, text, self_checked):
+        if self.view != 'lesson_production' or self.cat != 'lesson' or self.pending_lesson_id is None:
+            return
+        if not self.student.complete_production(self.rid, self.pending_lesson_id, text, self_checked):
+            self.message = 'Görev için kısa bir yanıt yaz (en fazla 12.000 karakter) veya öz kontrolü onayla.'
+            self.changed.emit()
+            return
+        self.refreshPlan()
+        level_finished = self.lesson_progress['passed'] == self.lesson_progress['total']
+        self.browse('exam' if level_finished else 'lesson')
+        self.message = 'Ders tamamlandı.' + (' Seviye sonu değerlendirmesine geçebilirsin.' if level_finished else '')
+        self.changed.emit()
+
     @Slot(str)
     def saveDraft(self,text):
         if self.cat not in ('lesson','speaking','immersion') or not text.strip():return

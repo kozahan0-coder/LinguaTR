@@ -16,7 +16,13 @@ class EngineTests(unittest.TestCase):
         rows,total=self.content.list('vocab','A0','water');self.assertGreater(total,0);self.assertTrue(any(x['id']=='v1' for x in rows));self.assertEqual(self.content.list('vocab',query="' OR 1=1 --")[1],0)
     def test_all_lesson_checks(self):
         for row in self.content.db.execute("SELECT payload FROM records WHERE category='lesson'"):
-            q=Quiz(lesson_questions(json.loads(row[0])));self.assertEqual(len(q.questions),2)
+            q=Quiz(lesson_questions(json.loads(row[0])))
+            self.assertEqual([item['kind'] for item in q.questions], ['gap', 'gap', 'meaning', 'order'])
+            self.assertIn(q.questions[2]['answers'][0], q.questions[2]['options'])
+            order = q.questions[3]
+            pieces = order['prompt'].splitlines()[-1].split(' / ')
+            self.assertNotEqual(' '.join(pieces), order['answers'][0])
+            self.assertCountEqual(' '.join(pieces).split(), order['answers'][0].split())
             while not q.finished:self.assertTrue(q.answer(q.current['answers'][0])[0])
     def test_all_exam_keys(self):
         for row in self.content.db.execute("SELECT payload FROM records WHERE category='exam'"):
