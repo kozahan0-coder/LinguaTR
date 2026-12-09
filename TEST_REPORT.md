@@ -23,6 +23,8 @@ python tools/smoke_qt.py
 
 İlk Linux Qt denemesi ses sunucusu bağlantısında 120 saniyede zaman aşımına uğradı. Ses kullanmayan sanal ekran testinde Pulse otomatik başlatması kapatıldı. Aynı komut ek ortam ayarı gerektirmeden geçti. Bu aşamada insan öğrencilerle öğrenme kazanımı ölçülmedi ve kurucu üretilmedi.
 
+İlk GitHub koşusunda Ubuntu 142/142 geçti. Windows’ta iki veri sürekliliği testi, SQLite dosyası açıkken geçici dizini temizlemeye çalıştı ve WinError 32 aldı. Testler artık geçici dizinden çıkmadan önce bütün bağlantıları kapatıyor. [İlk platform koşusu](https://github.com/kozahan0-coder/LinguaTR/actions/runs/48201050375)
+
 ## Önceki sürüm kanıtları
 
 | Kaynak / ortam | Gerçekte çalıştırılan | Sonuç |
